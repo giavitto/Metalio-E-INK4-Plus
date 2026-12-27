@@ -110,6 +110,31 @@ static const lv_image_dsc_t* SheetBookmarkNavIcon() {
     return &icon;
 }
 
+static const uint8_t kSheetNotesNavPixels[] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    3, 255, 255, 192, 7, 255, 255, 224, 15, 255, 255, 240, 14, 0, 0, 112,
+    14, 0, 0, 112, 14, 0, 0, 112, 14, 0, 0, 112, 14, 0, 0, 112,
+    14, 0, 0, 112, 14, 0, 0, 112, 14, 0, 0, 112, 14, 0, 0, 112,
+    14, 0, 127, 240, 14, 0, 255, 240, 14, 0, 255, 224, 14, 0, 225, 192,
+    14, 0, 227, 128, 14, 0, 231, 0, 14, 0, 238, 0, 14, 0, 252, 0,
+    14, 0, 248, 0, 15, 255, 240, 0, 7, 255, 224, 0, 3, 255, 192, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+};
+static const lv_image_dsc_t* SheetNotesNavIcon() {
+    static const lv_image_dsc_t icon = [] {
+        lv_image_dsc_t d{};
+        d.header.magic = LV_IMAGE_HEADER_MAGIC;
+        d.header.cf = LV_COLOR_FORMAT_A1;
+        d.header.w = 32;
+        d.header.h = 32;
+        d.header.stride = 4;
+        d.data_size = sizeof(kSheetNotesNavPixels);
+        d.data = kSheetNotesNavPixels;
+        return d;
+    }();
+    return &icon;
+}
+
 // 28x28 耳机图标（听书）
 static const uint8_t kSheetAudiobookPixels[] = {
     0,0,0,0,0,0,0,0,0,63,192,0,0,255,240,0,3,192,60,0,7,0,14,0,

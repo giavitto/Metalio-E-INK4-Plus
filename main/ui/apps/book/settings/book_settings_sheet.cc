@@ -30,6 +30,7 @@
 #include "ui/apps/book/book_font_runtime.h"
 #include "ui/apps/book/book_geom.h"
 #include "ui/apps/book/book_nav.h"
+#include "ui/apps/book/book_notes_ui.h"
 #include "ui/apps/book/book_screen_priv.h"
 #include "ui/apps/book/book_text_util.h"
 #include "ui/apps/book/cover/book_cover_cell.h"
@@ -119,7 +120,7 @@ static lv_coord_t SheetNavHeight() {
     const int content_height =
         std::max<int>(UiFont(UiFontRole::TitleEmphasis)->line_height, Book_ItemFont()->line_height) +
         std::max({SheetFontIcon()->header.h, SheetTocIcon()->header.h, SheetAudiobookIcon()->header.h,
-                  SheetBookmarkNavIcon()->header.h, SheetSettingsIcon()->header.h}) +
+                  SheetNotesNavIcon()->header.h, SheetSettingsIcon()->header.h}) +
         UiSy(32);
     return std::min<int>(std::max(height, content_height), LV_VER_RES / 6);
 }
@@ -214,7 +215,13 @@ static lv_obj_t* SheetButton(lv_obj_t* parent, const char* text, int w, int h, l
 
 static void SheetTabEvent(lv_event_t* e) {
     lv_event_stop_bubbling(e);
-    SelectReadingSheetTab(static_cast<int>(reinterpret_cast<intptr_t>(lv_event_get_user_data(e))));
+    const int tab = static_cast<int>(reinterpret_cast<intptr_t>(lv_event_get_user_data(e)));
+    if (tab == kTabBookmark) {
+        HideReadChrome();
+        BookNotesUi_OpenDrawer();
+        return;
+    }
+    SelectReadingSheetTab(tab);
 }
 
 static void SheetClose(lv_event_t* e) {
@@ -2952,8 +2959,8 @@ static void BuildReadingBottomSheet() {
             },
             LV_EVENT_DELETE, nullptr);
         const char* tabs[] = {LangString_BOOK_TOC, LangString_BOOK_FONT_TITLE, LangString_BOOK_AUDIOBOOK,
-                              LangString_BOOK_BOOKMARKS, LangString_HOME_APP_SETTINGS};
-        const lv_image_dsc_t* icons[] = {SheetTocIcon(), SheetFontIcon(), SheetAudiobookIcon(), SheetBookmarkNavIcon(),
+                              "Notes", LangString_HOME_APP_SETTINGS};
+        const lv_image_dsc_t* icons[] = {SheetTocIcon(), SheetFontIcon(), SheetAudiobookIcon(), SheetNotesNavIcon(),
                                          SheetSettingsIcon()};
         const int padding = LV_HOR_RES > LV_VER_RES ? 4 : UiSy(8);
         const int icon_edge =
