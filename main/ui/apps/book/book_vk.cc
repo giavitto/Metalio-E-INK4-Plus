@@ -13,6 +13,7 @@
 #include "ui/apps/book/book_font_runtime.h"
 #include "ui/apps/book/book_geom.h"
 #include "ui/apps/book/book_nav.h"
+#include "ui/apps/book/book_notes_ui.h"
 #include "ui/apps/book/reader/book_open_worker.h"
 #include "ui/apps/book/book_screen.h"
 #include "ui/apps/book/book_screen_priv.h"
@@ -160,6 +161,12 @@ bool BookScreen::OnVkKey(const char* key_name) {
     }
 
     if (std::strcmp(screen, kScreenRead) == 0) {
+        if (BookNotesUi_IsOpen()) {
+            if (std::strcmp(key_name, "vk_home") == 0 || std::strcmp(key_name, "vk_prev") == 0) {
+                BookLvAsync([](void*) { BookNotesUi_CloseDrawer(); });
+            }
+            return true;
+        }
         if (std::strcmp(key_name, "vk_prev") == 0 || std::strcmp(key_name, "vk_next") == 0) {
             ReaderAutoTurnManualInput();
         }
@@ -382,13 +389,10 @@ void BookScreen::OnResumeFromStandby() {
 void RequestOpenAssistantFromBook() {
     const char* screen = VkKey_ActiveScreen();
     if (screen != nullptr && std::strcmp(screen, kScreenRead) == 0) {
-        ESP_LOGI(TAG, "AI long (%s) -> release session, assistant", screen);
-        RequestOpenAssistantFromReader();
+        BookLvAsync([](void*) { BookNotesUi_ToggleVoice(); });
         return;
     }
     CancelListCoverFill();
-    ESP_LOGI(TAG, "AI long (%s) -> assistant", screen != nullptr ? screen : "?");
-    ConversationPresentation::RequestOpen();
 }
 
 bool BookPageRepeatStep(int page_delta) {

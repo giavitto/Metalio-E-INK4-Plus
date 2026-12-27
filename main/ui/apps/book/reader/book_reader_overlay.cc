@@ -15,10 +15,13 @@
 #include "ui/apps/book/settings/book_ttf_panel.h"
 #include "ui/apps/book/reader/book_toc_footer.h"
 #include "ui/apps/book/book_nav.h"
+#include "ui/apps/book/book_notes_ui.h"
 #include "ui/apps/book/reader/book_reader_body.h"
 #include "ui/apps/book/settings/book_settings_sheet.h"
 #include "ui/common/drawing/adapter/epd_refresh.h"
+#include "ui/common/drawing/font/ui_fonts.h"
 #include "ui/common/drawing/ui_theme.h"
+#include "ui/common/runtime/haptic_feedback.h"
 #include "ui/common/runtime/lvgl/ui_dispatch.h"
 
 void SetReadStatusVisible(bool visible) {
@@ -60,6 +63,8 @@ void SetReadStatusCenterTitle(const char* title) {
     }
 }
 
+static lv_obj_t* s_notes_pill = nullptr;
+
 void SetReadSettingsSheetVisible(bool visible) {
     if (ReaderAutoTurnEnabled()) {
         ResetReaderAutoTurnDeadline();
@@ -71,8 +76,40 @@ void SetReadSettingsSheetVisible(bool visible) {
     if (visible) {
         ApplyReaderChromeSize();
         lv_obj_clear_flag(st.settings.settings_sheet, LV_OBJ_FLAG_HIDDEN);
+        if (!s_notes_pill || !lv_obj_is_valid(s_notes_pill) ||
+            lv_obj_get_parent(s_notes_pill) != st.reader.read_scr) {
+            if (st.reader.read_scr && lv_obj_is_valid(st.reader.read_scr)) {
+                s_notes_pill = lv_button_create(st.reader.read_scr);
+                lv_obj_set_size(s_notes_pill, 118, 52);
+                lv_obj_align(s_notes_pill, LV_ALIGN_TOP_RIGHT, -20, 68);
+                lv_obj_set_style_bg_color(s_notes_pill, UiColorForeground(), 0);
+                lv_obj_set_style_bg_opa(s_notes_pill, LV_OPA_COVER, 0);
+                lv_obj_set_style_radius(s_notes_pill, 14, 0);
+                lv_obj_clear_flag(s_notes_pill, LV_OBJ_FLAG_SCROLLABLE);
+                HapticAttachClick(s_notes_pill);
+                lv_obj_t* lbl = lv_label_create(s_notes_pill);
+                lv_label_set_text(lbl, "Notes");
+                lv_obj_set_style_text_font(lbl, UiFont(), 0);
+                lv_obj_set_style_text_color(lbl, UiColorBackground(), 0);
+                lv_obj_center(lbl);
+                lv_obj_add_event_cb(
+                    s_notes_pill,
+                    [](lv_event_t*) {
+                        HideReadChrome();
+                        BookNotesUi_OpenDrawer();
+                    },
+                    LV_EVENT_CLICKED, nullptr);
+            }
+        }
+        if (s_notes_pill && lv_obj_is_valid(s_notes_pill)) {
+            lv_obj_move_foreground(s_notes_pill);
+            lv_obj_clear_flag(s_notes_pill, LV_OBJ_FLAG_HIDDEN);
+        }
     } else {
         const bool was_visible = lv_obj_is_visible(st.settings.settings_sheet);
+        if (s_notes_pill && lv_obj_is_valid(s_notes_pill)) {
+            lv_obj_add_flag(s_notes_pill, LV_OBJ_FLAG_HIDDEN);
+        }
         if (was_visible && !st.reader.standby_paused && st.reader.read_scr == lv_screen_active()) {
             EpdRequestContentChange();
         }
