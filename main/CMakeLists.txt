@@ -296,6 +296,7 @@ file(GLOB WORKBUDDY_SRCS ${APP_SOURCE_GLOB_FLAGS} "${CMAKE_CURRENT_SOURCE_DIR}/b
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/apps/workbuddy/*.cc")
 
 file(GLOB APP_STORE_SRCS ${APP_SOURCE_GLOB_FLAGS} "${CMAKE_CURRENT_SOURCE_DIR}/business/app_store/*.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/apps/audio/*.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/apps/app_store/*.cc")
 
 file(GLOB HOME_SCREEN_SRCS ${APP_SOURCE_GLOB_FLAGS}
@@ -549,6 +550,7 @@ idf_component_register(
         "ui/apps/standby"
         "ui/apps/update"
         "ui/apps/checklist"
+        "ui/apps/audio"
         "ui/apps/files"
         ${BOARD_INCLUDE_DIRS}
     REQUIRES

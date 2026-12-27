@@ -37,6 +37,7 @@
 #include "ui/apps/checklist/checklist_screen.h"
 #include "ui/apps/files/files_screen.h"
 #include "ui/apps/telephony/phone_screen.h"
+#include "ui/apps/audio/audio_screen.h"
 #include "ui/apps/sms/sms_incoming_notify.h"
 #include "ui/apps/wallpaper/wallpaper_screen.h"
 #include "business/sms/sms_modem.h"
@@ -69,6 +70,7 @@ static const UiApplicationEntry kApplications[] = {
     #endif
     {UiAppId::Store, "A:ic_app_home_cloud.spng", &LangString_STORE_TITLE, AppStoreScreen::Create},
     {UiAppId::Files, "A:ic_app_home_files.spng", &LangString_HOME_APP_FILES, FilesScreen::Create},
+    {UiAppId::Audio, nullptr, &LangString_BOOK_AUDIOBOOK, AudioScreen::Create},
     #if BOARD_HAS_CELLULAR_VOICE && !CONFIG_PRODUCT_GLOBAL
     {UiAppId::Phone, "A:ic_app_home_phone.spng", &LangString_HOME_APP_PHONE, PhoneScreen::Create},
     {UiAppId::Sms, "A:ic_app_home_sms.spng", &LangString_HOME_APP_SMS, PhoneScreen::CreateSms},

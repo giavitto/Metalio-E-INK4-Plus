@@ -14,6 +14,7 @@ enum class UiAppId : uint8_t {
     Phone, // 电话
     Sms,   // 短信
     Files, // 文件管理
+    Audio, // Audiobooks + Podcasts (iPod click-wheel UI)
 };
 
 struct UiAppInfo {

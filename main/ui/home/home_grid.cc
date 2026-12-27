@@ -33,7 +33,7 @@ struct DockSlot {
 
 constexpr DockSlot kDockSlots[kHomeGridCols] = {
     {&kTablerBook, "Reader", UiAppId::Book, nullptr},
-    {&kTablerHeadphones, "Audio", UiAppId::None, "Audiobooks + Podcasts (Phase 2)"},
+    {&kTablerHeadphones, "Audio", UiAppId::Audio, nullptr},
     {&kTablerAssistant, "Assistant", UiAppId::None, "Claude Code Assistant (Phase 3)"},
     {&kTablerRss, "RSS", UiAppId::None, "RSS Feeds (Phase 3)"},
 };
