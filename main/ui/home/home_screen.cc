@@ -20,6 +20,7 @@
 #include "business/app_store/app_store.h"
 #include "business/app_store/app_store_icons.h"
 #include "ui/home/home_apps_slash.h"
+#include "ui/home/home_grid.h"
 #include "ui/home/home_screen_priv.h"
 #include "ui/home/home_screen_ui.h"
 #include "infra/storage/settings.h"
@@ -55,14 +56,14 @@ void Home_OnAppNameDraw(lv_event_t* e) {
 }
 
 static constexpr UiAppId kBuiltinApps[] = {
-    UiAppId::Book, UiAppId::Wallpaper, UiAppId::Cloud, UiAppId::Settings,
+    UiAppId::Cloud, UiAppId::Settings,
     #if !CONFIG_PRODUCT_GLOBAL
     UiAppId::WorkBuddy,
     #endif
 };
 
 static constexpr UiAppId kBuiltinSlashApps[] = {
-    UiAppId::Book, UiAppId::Wallpaper, UiAppId::Cloud, UiAppId::Settings,
+    UiAppId::Cloud, UiAppId::Settings,
     #if !CONFIG_PRODUCT_GLOBAL
     UiAppId::WorkBuddy,
     #endif
@@ -141,7 +142,7 @@ static void Home_RefreshInstalledApps(std::vector<AppStoreItem> items) {
     kApps.clear();
     kSlashApps.clear();
     if (UiThemeIsReading()) {
-        for (const auto id : {UiAppId::Wallpaper, UiAppId::Cloud,
+        for (const auto id : {UiAppId::Cloud,
                               #if !CONFIG_PRODUCT_GLOBAL
                               UiAppId::WorkBuddy,
                               #endif
@@ -259,6 +260,9 @@ int Home_PageCount() {
     if (UiThemeIsReading()) {
         return (kTotalApps + kReadingAppsPerPage - 1) / kReadingAppsPerPage;
     }
+    if (HomeScreen::LoadCardStyle() != kHomeStylePixel) {
+        return std::max(1, (kTotalApps + kHomeGridPerPage - 1) / kHomeGridPerPage);
+    }
     return (kTotalApps + kAppsPerPage - 1) / kAppsPerPage;
 }
 
@@ -278,35 +282,8 @@ void Home_FillAppsPage() {
     if (Home_apps == nullptr) {
         return;
     }
-    if (Home_slash_layout) {
-        Home_FillSlashAppsPage();
-        Home_UpdatePageIndicator();
-        return;
-    }
-    const int pages = Home_PageCount();
-    if (pages < 1) {
-        return;
-    }
-    if (Home_page < 0) {
-        Home_page = 0;
-    }
-    if (Home_page >= pages) {
-        Home_page = pages - 1;
-    }
-
-    lv_obj_clean(Home_apps);
-    const int card_style = HomeScreen::LoadCardStyle();
-    const int start = Home_page * kAppsPerPage;
-    int end = start + kAppsPerPage;
-    if (end > kTotalApps) {
-        end = kTotalApps;
-    }
-    for (int i = start; i < end; ++i) {
-        Home_CreateAppCell(Home_apps, kApps[i], card_style);
-    }
-
-    Home_UpdatePageIndicator();
-    ESP_LOGI(TAG, "home page %d/%d apps %d..%d of %d", Home_page + 1, pages, start, end - 1, kTotalApps);
+    HomeGrid_FillPage();
+    return;
 }
 
 static void Home_PlaceClassicApps(lv_obj_t* hero) {
@@ -383,7 +360,8 @@ static bool Home_TryApplyStorageApps(std::vector<AppStoreItem>&& items) {
             lv_obj_delete(Home_page_lbl);
         }
         Home_CreatePageIndicator(Home_scr);
-        if (Home_apps && !Home_slash_layout && !UiThemeIsReading() && HomeScreen::LoadCardStyle() != kHomeStylePixel) {
+        // SE 3-style 7x4 Tabler grid manages fixed height directly.
+        if (false && Home_apps && !Home_slash_layout && !UiThemeIsReading() && HomeScreen::LoadCardStyle() != kHomeStylePixel) {
             lv_obj_t* hero = nullptr;
             lv_obj_t* parent = lv_obj_get_parent(Home_apps);
             const uint32_t count = lv_obj_get_child_count(parent);
@@ -726,63 +704,10 @@ static lv_obj_t* CreateHomeScreen(bool apps) {
         return scr;
     }
 
-    if (Home_slash_layout) {
-        auto* hero = HomeHero_MountSlash(scr, status.height);
-        HomeHero_Start();
-
-        // 保持三行卡片占内容区约一半，空间不足时再按时钟实际底边收缩。
-        lv_obj_update_layout(hero);
-        const int hero_bottom = lv_obj_get_y(hero) + lv_obj_get_height(hero);
-        const int available = std::max<int>(1, LV_VER_RES - HOME_SLASH_BOTTOM_PAD - hero_bottom - UiSy(12));
-        Home_slash_apps_h = std::min<int>((LV_VER_RES - status.height) / 2, available);
-        Home_apps = lv_obj_create(scr);
-        lv_obj_remove_style_all(Home_apps);
-        lv_obj_set_size(Home_apps, LV_HOR_RES, Home_slash_apps_h);
-        lv_obj_align(Home_apps, LV_ALIGN_BOTTOM_MID, 0, -HOME_SLASH_BOTTOM_PAD);
-        lv_obj_set_style_bg_color(Home_apps, UiColorBackground(), 0);
-        lv_obj_set_style_bg_opa(Home_apps, LV_OPA_COVER, 0);
-        lv_obj_set_flex_flow(Home_apps, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_flex_align(Home_apps, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-        lv_obj_set_style_pad_row(Home_apps, HOME_SLASH_ROW_GAP, 0);
-        lv_obj_add_flag(Home_apps, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
-        lv_obj_clear_flag(Home_apps, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_clear_flag(Home_apps, LV_OBJ_FLAG_CLICKABLE);
-
-        Home_CreatePageIndicator(scr);
-        Home_FillAppsPage();
-
-        lv_obj_add_event_cb(scr, Home_OnHomeDeleted, LV_EVENT_DELETE, nullptr);
-        ScreenSetIsHome(true);
-        VkKey_AttachScreen(scr, kScreenId,
-                           VkKeyScreenDesc{HomeScreen::Create, Home_OnVkKey, nullptr, Home_OnBootLongPress, nullptr, nullptr,
-                                           Home_OnVkKeyLongPress, nullptr, Home_OnPageKey});
-        return scr;
-    }
-
-    // 上半：时分 + 日期天气（历史经典待机上半区；不含待办）
-    auto* hero = HomeHero_Mount(scr, status.height);
-    HomeHero_Start();
-
-    Home_apps = lv_obj_create(scr);
-    lv_obj_remove_style_all(Home_apps);
-    Home_PlaceClassicApps(hero);
-    lv_obj_set_style_bg_color(Home_apps, UiColorBackground(), 0);
-    lv_obj_set_style_bg_opa(Home_apps, LV_OPA_COVER, 0);
-    lv_obj_set_style_pad_top(Home_apps, HOME_APPS_PAD_TOP, 0);
-    lv_obj_set_style_pad_bottom(Home_apps, HOME_APPS_PAD_BOT, 0);
-    lv_obj_set_style_pad_left(Home_apps, HOME_APP_CARD_MARGIN_H, 0);
-    lv_obj_set_style_pad_right(Home_apps, HOME_APP_CARD_MARGIN_H, 0);
-    lv_obj_set_style_pad_column(Home_apps, HOME_APP_CARD_GAP_COL, 0);
-    lv_obj_set_style_pad_row(Home_apps, HOME_APP_CARD_GAP_ROW, 0);
-    lv_obj_set_flex_flow(Home_apps, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_flex_align(Home_apps, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_clear_flag(Home_apps, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(Home_apps, LV_OBJ_FLAG_CLICKABLE);
-
-    Home_CreatePageIndicator(scr);
-
-    Home_FillAppsPage();
-
+    // Default SE 3-style 7x4 monochrome Tabler Icons launcher (6x4 grid + 4-icon dock).
+    HomeHero_Teardown();
+    Home_slash_layout = false;
+    HomeGrid_Build(scr, status.height);
     lv_obj_add_event_cb(scr, Home_OnHomeDeleted, LV_EVENT_DELETE, nullptr);
     ScreenSetIsHome(true);
     VkKey_AttachScreen(scr, kScreenId,

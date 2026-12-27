@@ -574,7 +574,7 @@ void RequestOpenAssistantFromReader() {
 }
 
 void OpenReadingWallpaper() {
-    ScreenNavigateTo(WallpaperScreen::CreateForReading, ResumeReadingSettings);
+    // Wallpaper app removed (classic clock standby only).
 }
 
 // 回调统一经 UI 邮箱执行；投递失败时上下文仍由调用方持有。
