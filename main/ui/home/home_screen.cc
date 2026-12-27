@@ -56,7 +56,7 @@ void Home_OnAppNameDraw(lv_event_t* e) {
 }
 
 static constexpr UiAppId kBuiltinApps[] = {
-    UiAppId::Cloud, UiAppId::Settings,
+    UiAppId::Slate, UiAppId::Cloud, UiAppId::Settings,
     #if !CONFIG_PRODUCT_GLOBAL
     UiAppId::WorkBuddy,
     #endif
@@ -146,7 +146,7 @@ static void Home_RefreshInstalledApps(std::vector<AppStoreItem> items) {
                               #if !CONFIG_PRODUCT_GLOBAL
                               UiAppId::WorkBuddy,
                               #endif
-                              UiAppId::Files, UiAppId::Store}) {
+                              UiAppId::Slate, UiAppId::Files, UiAppId::Store}) {
             kApps.push_back(BuiltinApp(id));
         }
     } else {

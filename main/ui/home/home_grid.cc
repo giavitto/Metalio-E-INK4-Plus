@@ -50,6 +50,8 @@ const lv_image_dsc_t* TablerForBuiltin(UiAppId id) {
             return &kTablerSettings;
         case UiAppId::Store:
             return &kTablerApps;
+        case UiAppId::Slate:
+            return &kTablerNote;
         default:
             return nullptr;
     }
@@ -67,6 +69,8 @@ const char* DisplayLabel(const AppEntry& entry) {
             return "Files";
         case UiAppId::Settings:
             return "Settings";
+        case UiAppId::Slate:
+            return "MicroSlate";
         default:
             return Home_AppLabel(entry);
     }

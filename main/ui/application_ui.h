@@ -15,6 +15,7 @@ enum class UiAppId : uint8_t {
     Sms,   // 短信
     Files, // 文件管理
     Audio, // Audiobooks + Podcasts (iPod click-wheel UI)
+    Slate, // MicroSlate Markdown writer (BLE HID keyboard + SD save)
 };
 
 struct UiAppInfo {

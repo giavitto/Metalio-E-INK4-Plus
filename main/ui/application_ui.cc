@@ -38,6 +38,7 @@
 #include "ui/apps/files/files_screen.h"
 #include "ui/apps/telephony/phone_screen.h"
 #include "ui/apps/audio/audio_screen.h"
+#include "ui/apps/slate/slate_screen.h"
 #include "ui/apps/sms/sms_incoming_notify.h"
 #include "ui/apps/wallpaper/wallpaper_screen.h"
 #include "business/sms/sms_modem.h"
@@ -61,6 +62,7 @@ struct UiApplicationEntry {
 #if !CONFIG_PRODUCT_GLOBAL
 static const char* kWorkBuddyName = "workbuddy";
 #endif
+static const char* kSlateName = "MicroSlate";
 static const UiApplicationEntry kApplications[] = {
     {UiAppId::Book, "A:ic_app_home_book.spng", &LangString_HOME_APP_BOOK, BookScreen::Create},
     {UiAppId::Cloud, "A:ic_app_home_cloud.spng", &LangString_HOME_APP_CLOUD, CloudScreen::Create},
@@ -71,6 +73,7 @@ static const UiApplicationEntry kApplications[] = {
     {UiAppId::Store, "A:ic_app_home_cloud.spng", &LangString_STORE_TITLE, AppStoreScreen::Create},
     {UiAppId::Files, "A:ic_app_home_files.spng", &LangString_HOME_APP_FILES, FilesScreen::Create},
     {UiAppId::Audio, nullptr, &LangString_BOOK_AUDIOBOOK, AudioScreen::Create},
+    {UiAppId::Slate, nullptr, &kSlateName, SlateScreen::Create},
     #if BOARD_HAS_CELLULAR_VOICE && !CONFIG_PRODUCT_GLOBAL
     {UiAppId::Phone, "A:ic_app_home_phone.spng", &LangString_HOME_APP_PHONE, PhoneScreen::Create},
     {UiAppId::Sms, "A:ic_app_home_sms.spng", &LangString_HOME_APP_SMS, PhoneScreen::CreateSms},
