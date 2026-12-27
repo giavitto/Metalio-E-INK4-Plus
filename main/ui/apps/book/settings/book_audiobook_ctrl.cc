@@ -167,7 +167,12 @@ static void MaybeToastAudiobookNetworkError() {
         return;
     }
     s_error_toasted = true;
-    if (!AudiobookErrorLooksLikeNetwork(AudiobookSessionLastError())) {
+    const char* err = AudiobookSessionLastError();
+    if (err && std::strcmp(err, "missing tts.json api_key") == 0) {
+        ScreenShowToast("Add API key in settings/tts.json");
+        return;
+    }
+    if (!AudiobookErrorLooksLikeNetwork(err)) {
         return;
     }
     ScreenShowToast(LangString_OTA_CHECK_FAILED);

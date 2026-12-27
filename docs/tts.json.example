@@ -1,0 +1,6 @@
+{
+  "provider": "elevenlabs",
+  "api_key": "YOUR_API_KEY_HERE",
+  "voice_id": "21m00Tcm4TlvDq8ikWAM",
+  "model": "eleven_turbo_v2_5"
+}

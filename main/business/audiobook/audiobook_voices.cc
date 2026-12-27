@@ -1,9 +1,11 @@
+#include <algorithm>
 #include <cstring>
 #include <mutex>
 #include <utility>
 #include <cJSON.h>
 #include <esp_log.h>
 #include "audiobook_voices.h"
+#include "tts_config.h"
 #include "boards/common/board/board.h"
 #include "infra/network/endpoints/api_endpoints.h"
 #include "infra/network/http/api_http.h"
@@ -85,8 +87,30 @@ static bool FetchVoicesHttp(std::vector<AudiobookVoice>& out, std::string& error
     out.clear();
     const char* url = kApiAudiobookVoicesUrl;
     if (url == nullptr || url[0] == '\0') {
-        error = "voices url empty";
-        return false;
+        const TtsConfig cfg = TtsConfig_Load();
+        if (cfg.provider == TtsProvider::Gemini) {
+            out = {
+                {"Kore", "Kore (Gemini)"},
+                {"Puck", "Puck (Gemini)"},
+                {"Charon", "Charon (Gemini)"},
+                {"Fenrir", "Fenrir (Gemini)"},
+                {"Aoede", "Aoede (Gemini)"},
+                {"Zephyr", "Zephyr (Gemini)"},
+            };
+        } else {
+            out = {
+                {"21m00Tcm4TlvDq8ikWAM", "Rachel (ElevenLabs)"},
+                {"pNInz6obpgDQGcFmaJgB", "Adam (ElevenLabs)"},
+                {"ErXwobaYiN019PkySvjV", "Antoni (ElevenLabs)"},
+                {"EXAVITQu4vr4xnSDxMaL", "Bella (ElevenLabs)"},
+                {"VR6AewLTigWG4xSOukaG", "Arnold (ElevenLabs)"},
+            };
+        }
+        if (!cfg.voice_id.empty() &&
+            std::none_of(out.begin(), out.end(), [&](const AudiobookVoice& v) { return v.per == cfg.voice_id; })) {
+            out.insert(out.begin(), {cfg.voice_id, "Custom (tts.json)"});
+        }
+        return true;
     }
     if (!Board::GetInstance().EnsureNetworkReady()) {
         error = "network not ready";
