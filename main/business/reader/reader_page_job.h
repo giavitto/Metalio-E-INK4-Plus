@@ -17,6 +17,7 @@ struct ReaderPageResult {
     int background_mode = 0;                  // 页面排版时使用的背景模式
     RasterImage raster;                       // 后台完成的正文像素
     std::vector<int> image_tops;              // 与页内插图顺序一致的顶部坐标
+    std::vector<ReaderWordBox> word_boxes;    // 当前页词级坐标，供长按选择与标注绘制
     lv_coord_t column_width = 0;              // 正文实际列宽
     int ink_height = 0;                       // 正文墨迹高度
     int value = 0;                            // 请求参数

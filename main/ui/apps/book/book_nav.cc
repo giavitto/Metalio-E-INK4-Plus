@@ -38,6 +38,7 @@
 #include "ui/apps/book/reader/book_reader_body.h"
 #include "ui/apps/book/reader/book_reader_orient.h"
 #include "ui/apps/book/reader/book_reader_overlay.h"
+#include "ui/apps/book/reader/book_text_select.h"
 #include "ui/apps/book/settings/book_audiobook_ctrl.h"
 #include "business/audiobook/audiobook_session.h"
 #include "business/reader/book_reader_prefs.h"
@@ -622,11 +623,26 @@ void RequestSettingsSheetPaint() {
     ScreenPaintCoalesceRequest(&s_settings_sheet_paint);
 }
 
+static void OnReadContentLongPress(lv_event_t* ev) {
+    BookTextSelect_OnLongPress(ev);
+}
+
+static void OnReadContentPressing(lv_event_t* ev) {
+    BookTextSelect_OnPressing(ev);
+}
+
+static void OnReadContentRelease(lv_event_t* ev) {
+    BookTextSelect_OnRelease(ev);
+}
+
 void DetachReadBodyInput(lv_obj_t* obj) {
     if (obj == nullptr) {
         return;
     }
     lv_obj_remove_event_cb(obj, OnReadContentClicked);
+    lv_obj_remove_event_cb(obj, OnReadContentLongPress);
+    lv_obj_remove_event_cb(obj, OnReadContentPressing);
+    lv_obj_remove_event_cb(obj, OnReadContentRelease);
     // 正文整页热区：进目录/设置后须摘掉，否则空白处仍早震
     HapticDetachClick(obj);
 }
@@ -640,6 +656,9 @@ void AttachReadBodyInput(lv_obj_t* obj) {
     // 页内热区：touch_feed 按下早震；业务回调里勿再 Pulse
     HapticAttachClick(obj);
     lv_obj_add_event_cb(obj, OnReadContentClicked, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(obj, OnReadContentLongPress, LV_EVENT_LONG_PRESSED, nullptr);
+    lv_obj_add_event_cb(obj, OnReadContentPressing, LV_EVENT_PRESSING, nullptr);
+    lv_obj_add_event_cb(obj, OnReadContentRelease, LV_EVENT_RELEASED, nullptr);
 }
 
 void GoHomeFromBookAsync(void* /*user_data*/) {

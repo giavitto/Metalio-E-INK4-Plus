@@ -9,6 +9,7 @@
 #include "sysmgmt/power/policy/power_policy.h"
 #include "infra/tasks/task_create.h"
 #include "ui/apps/book/reader/book_layout_worker.h"
+#include "ui/apps/book/reader/book_text_select.h"
 #include "assets/lang_reader.h"
 #include "boards/common/storage/sd_access.h"
 #include "business/reader/reader.h"
@@ -260,6 +261,9 @@ void OnReadContentClicked(lv_event_t* e) {
         return;
     }
     if (st.reader.opening.load() || !st.reader.session || !st.reader.session->IsOpen()) {
+        return;
+    }
+    if (BookTextSelect_ConsumeClick()) {
         return;
     }
     if (st.reader.read_chrome == BookUiState::ReadChrome::kSettings) {

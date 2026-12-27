@@ -14,6 +14,7 @@
 #include "ui/apps/book/book_geom.h"
 #include "ui/apps/book/book_nav.h"
 #include "ui/apps/book/book_notes_ui.h"
+#include "ui/apps/book/reader/book_text_select.h"
 #include "ui/apps/book/reader/book_open_worker.h"
 #include "ui/apps/book/book_screen.h"
 #include "ui/apps/book/book_screen_priv.h"
@@ -161,6 +162,12 @@ bool BookScreen::OnVkKey(const char* key_name) {
     }
 
     if (std::strcmp(screen, kScreenRead) == 0) {
+        if (BookTextSelect_IsActive()) {
+            if (std::strcmp(key_name, "vk_home") == 0 || std::strcmp(key_name, "vk_prev") == 0) {
+                BookLvAsync([](void*) { BookTextSelect_Dismiss(); });
+            }
+            return true;
+        }
         if (BookNotesUi_IsOpen()) {
             if (std::strcmp(key_name, "vk_home") == 0 || std::strcmp(key_name, "vk_prev") == 0) {
                 BookLvAsync([](void*) { BookNotesUi_CloseDrawer(); });

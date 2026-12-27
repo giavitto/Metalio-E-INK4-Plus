@@ -21,7 +21,8 @@ uint8_t ReadingBackgroundPixel(int mode, int x, int y, int width, int height);
 bool RasterPageTextToL8(const Page& page, const lv_font_t* font, int spacing_percent, lv_coord_t para_gap, int page_w,
                         int page_h, int underline_mode, RasterImage& out, bool antialias = false,
                         std::vector<int>* image_tops = nullptr, const TextStyle& style = {},
-                        const std::atomic<bool>* cancelled = nullptr);
+                        const std::atomic<bool>* cancelled = nullptr,
+                        std::vector<ReaderWordBox>* word_boxes = nullptr);
 
 /**
  * @brief 将竖排正文画成 L8 位图，按文字方向排列各列

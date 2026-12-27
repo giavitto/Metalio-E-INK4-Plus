@@ -35,6 +35,7 @@
 #include "ui/apps/book/reader/book_page_image.h"
 #include "ui/apps/book/reader/book_reader_orient.h"
 #include "ui/apps/book/reader/book_reader_overlay.h"
+#include "ui/apps/book/reader/book_text_select.h"
 #include "business/reader/book_reader_prefs.h"
 #include "ui/apps/book/reader/book_toc_footer.h"
 #include "ui/apps/book/settings/book_audiobook_ctrl.h"
@@ -289,6 +290,7 @@ lv_obj_t* CreateReaderScreen(const BookInfo& info) {
         [](lv_event_t* e) {
             if (lv_event_get_target(e) == Book_State().reader.read_scr) {
                 StopReaderAutoOrient();
+                BookTextSelect_Teardown();
             }
         },
         LV_EVENT_DELETE, nullptr);
@@ -570,6 +572,7 @@ void RenderReaderPage() {
             }
         }
         StartPageImageWorker(prepared->direction);
+        BookTextSelect_SetPage(prepared->word_boxes, col_x, 0, col_w, ink_h);
         UpdateReadFooter();
         FinishReaderFirstPaintGate();
         ResetPointerLongPress();
@@ -627,6 +630,7 @@ void RenderReaderPage() {
     }
 
     StartPageImageWorker(prepared->direction);
+    BookTextSelect_ClearPage();
 
     UpdateReadFooter();
     FinishReaderFirstPaintGate();

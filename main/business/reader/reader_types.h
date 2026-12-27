@@ -70,6 +70,19 @@ struct Page {
     std::vector<PageItem> items;
 };
 
+struct ReaderWordBox {
+    uint32_t source_chapter = 0;
+    uint32_t source_block = UINT32_MAX;
+    uint32_t byte_begin = 0;  // Absolute byte offset inside source_block
+    uint32_t byte_end = 0;
+    int16_t x = 0;            // Relative to raster column top-left
+    int16_t y = 0;
+    int16_t w = 0;
+    int16_t h = 0;
+    int16_t ink_bottom = 0;   // Relative to raster column top-left
+    std::string text;
+};
+
 struct TextStyle {
     bool inline_images = true; // 显示书籍内图片，关闭时在源位置显示插图占位文字
     bool justify = true; // 正文续行两端对齐，关闭时横排左对齐、竖排顶端对齐

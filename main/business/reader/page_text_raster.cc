@@ -120,10 +120,17 @@ static void DrawUnderline(RasterImage& img, int x0, int x1, int y, int mode) {
     }
 }
 
+static bool IsSelectWordBreak(uint32_t cp) {
+    return cp == ' ' || cp == '\t' || cp == '\r' || cp == '\n' || cp == 0x00A0 || cp == 0x3000;
+}
+
 static bool DrawUtf8Line(RasterImage& img, const lv_font_t* font, int x, int line_top, const char* utf8, bool faux_bold,
                          int* out_end_x, bool vertical, bool antialias, int* out_ink_bottom,
                          const TextLineSpacing& spacing, int letter_gap,
-                         const std::atomic<bool>* cancelled) {
+                         const std::atomic<bool>* cancelled,
+                         std::vector<ReaderWordBox>* word_boxes = nullptr,
+                         uint32_t source_chapter = 0, uint32_t source_block = UINT32_MAX,
+                         uint32_t base_byte_offset = 0) {
     if (font == nullptr || utf8 == nullptr) {
         return false;
     }
@@ -136,9 +143,37 @@ static bool DrawUtf8Line(RasterImage& img, const lv_font_t* font, int x, int lin
                      static_cast<size_t>(kGlyphScratch) * kGlyphScratch);
 
     const uint8_t* p = reinterpret_cast<const uint8_t*>(utf8);
-    size_t left = std::strlen(utf8);
+    const size_t total_len = std::strlen(utf8);
+    size_t left = total_len;
+    size_t byte_pos = 0;
     int pen_x = x;
     int ink_bottom = -1;
+
+    bool in_word = false;
+    int word_x0 = 0, word_x1 = 0, word_ink_bottom = -1;
+    size_t word_b0 = 0, word_b1 = 0;
+    auto flush_word = [&]() {
+        if (!word_boxes || !in_word || word_b1 <= word_b0 || word_x1 <= word_x0) {
+            in_word = false;
+            return;
+        }
+        ReaderWordBox wb;
+        wb.source_chapter = source_chapter;
+        wb.source_block = source_block;
+        wb.byte_begin = base_byte_offset + static_cast<uint32_t>(word_b0);
+        wb.byte_end = base_byte_offset + static_cast<uint32_t>(word_b1);
+        wb.x = static_cast<int16_t>(std::max(0, word_x0));
+        wb.y = static_cast<int16_t>(std::max(0, line_top));
+        wb.w = static_cast<int16_t>(std::max(1, word_x1 - word_x0));
+        wb.h = static_cast<int16_t>(std::max<int>(1, font->line_height));
+        const int ib = word_ink_bottom >= 0 ? line_top + word_ink_bottom
+                                            : line_top + static_cast<int>(font->line_height - font->base_line);
+        wb.ink_bottom = static_cast<int16_t>(ib);
+        wb.text.assign(utf8 + word_b0, word_b1 - word_b0);
+        word_boxes->push_back(std::move(wb));
+        in_word = false;
+        word_ink_bottom = -1;
+    };
 
     int glyph_index = 0;
     TextSpacingState spacing_state;
@@ -151,9 +186,15 @@ static bool DrawUtf8Line(RasterImage& img, const lv_font_t* font, int x, int lin
         if (n == 0) {
             break;
         }
+        const size_t cp_begin = byte_pos;
+        const size_t cp_end = byte_pos + n;
         p += n;
         left -= n;
+        byte_pos = cp_end;
         if (cp == '\n' || cp == '\r') {
+            if (!vertical) {
+                flush_word();
+            }
             if (vertical && cp == '\n') {
                 pen_x += font->line_height;
             }
@@ -163,13 +204,40 @@ static bool DrawUtf8Line(RasterImage& img, const lv_font_t* font, int x, int lin
         const int vertical_slot = glyph_index++;
         const uint32_t glyph_cp = vertical ? VerticalGlyph(cp) : cp;
         lv_font_glyph_dsc_t gdsc{};
+        const int gx_start = pen_x;
+        int glyph_ink_b = -1;
         if (!lv_font_get_glyph_dsc(font, &gdsc, glyph_cp, 0)) {
             if (!vertical) {
                 ObserveTextGlyph(spacing_state, font, cp, gdsc, false, letter_gap);
             }
-            pen_x += TextAdvanceWithGap(vertical ? VerticalAdvance(cp, font->line_height, 1)
-                                                 : std::max(1, static_cast<int>(lv_font_get_glyph_width(font, cp, 0))),
-                                        letter_gap);
+            const int adv = TextAdvanceWithGap(
+                vertical ? VerticalAdvance(cp, font->line_height, 1)
+                         : std::max(1, static_cast<int>(lv_font_get_glyph_width(font, cp, 0))),
+                letter_gap);
+            if (!vertical && word_boxes) {
+                const int shifted_x0 = gx_start + spacing.Offset(spacing_state.slots, spacing_state.capacity);
+                if (IsSelectWordBreak(cp)) {
+                    flush_word();
+                } else if (cp >= 0x2E80) {
+                    flush_word();
+                    in_word = true;
+                    word_b0 = cp_begin;
+                    word_b1 = cp_end;
+                    word_x0 = shifted_x0;
+                    word_x1 = shifted_x0 + adv;
+                    word_ink_bottom = static_cast<int>(font->line_height - font->base_line);
+                    flush_word();
+                } else {
+                    if (!in_word) {
+                        in_word = true;
+                        word_b0 = cp_begin;
+                        word_x0 = shifted_x0;
+                    }
+                    word_b1 = cp_end;
+                    word_x1 = shifted_x0 + adv;
+                }
+            }
+            pen_x += adv;
             continue;
         }
         if (!vertical) {
@@ -192,7 +260,8 @@ static bool DrawUtf8Line(RasterImage& img, const lv_font_t* font, int x, int lin
         const void* bm = lv_font_get_glyph_bitmap(&gdsc, &draw_buf);
         if (bm != nullptr && gdsc.box_w > 0 && gdsc.box_h > 0) {
             if (!vertical) {
-                ink_bottom = std::max(ink_bottom, ReaderGlyphInkBottom(font, gdsc));
+                glyph_ink_b = ReaderGlyphInkBottom(font, gdsc);
+                ink_bottom = std::max(ink_bottom, glyph_ink_b);
             }
             const auto* db = static_cast<const lv_draw_buf_t*>(bm);
             const uint8_t* a8 =
@@ -243,10 +312,40 @@ static bool DrawUtf8Line(RasterImage& img, const lv_font_t* font, int x, int lin
                 font->release_glyph(font, &gdsc);
             }
         }
-        pen_x += TextAdvanceWithGap(
+        const int adv = TextAdvanceWithGap(
             vertical ? VerticalAdvance(cp, font->line_height, std::max(1, static_cast<int>(gdsc.adv_w)))
                      : TextGlyphAdvance(gdsc),
             letter_gap);
+        if (!vertical && word_boxes) {
+            const int shifted_x0 = gx_start + shift;
+            if (IsSelectWordBreak(cp)) {
+                flush_word();
+            } else if (cp >= 0x2E80) {
+                flush_word();
+                in_word = true;
+                word_b0 = cp_begin;
+                word_b1 = cp_end;
+                word_x0 = shifted_x0;
+                word_x1 = shifted_x0 + adv;
+                word_ink_bottom = glyph_ink_b;
+                flush_word();
+            } else {
+                if (!in_word) {
+                    in_word = true;
+                    word_b0 = cp_begin;
+                    word_x0 = shifted_x0;
+                }
+                word_b1 = cp_end;
+                word_x1 = shifted_x0 + adv;
+                if (glyph_ink_b > word_ink_bottom) {
+                    word_ink_bottom = glyph_ink_b;
+                }
+            }
+        }
+        pen_x += adv;
+    }
+    if (!vertical) {
+        flush_word();
     }
     if (out_end_x != nullptr) {
         *out_end_x = pen_x + (vertical ? spacing.Offset(std::max(0, glyph_index - 1))
@@ -292,10 +391,14 @@ uint8_t ReadingBackgroundPixel(int mode, int x, int y, int width, int height) {
 
 bool RasterPageTextToL8(const Page& page, const lv_font_t* font, int spacing_percent, lv_coord_t para_gap, int page_w,
                         int page_h, int underline_mode, RasterImage& out, bool antialias, std::vector<int>* image_tops,
-                        const TextStyle& style, const std::atomic<bool>* cancelled) {
+                        const TextStyle& style, const std::atomic<bool>* cancelled,
+                        std::vector<ReaderWordBox>* word_boxes) {
     out.Reset();
     if (image_tops) {
         image_tops->clear();
+    }
+    if (word_boxes) {
+        word_boxes->clear();
     }
     if (font == nullptr || page_w <= 0 || page_h <= 0) {
         return false;
@@ -365,7 +468,9 @@ bool RasterPageTextToL8(const Page& page, const lv_font_t* font, int spacing_per
                 }
                 const int line_y = y + layout.TextOffset(row);
                 if (!DrawUtf8Line(out, font, text_x, line_y, line.c_str(), true, nullptr, false, antialias, nullptr,
-                                  spacing, style.letter_gap, cancelled)) {
+                                  spacing, style.letter_gap, cancelled, word_boxes,
+                                  item.source_chapter, item.source_block,
+                                  item.source_begin + static_cast<uint32_t>(p - txt))) {
                     out.Reset();
                     return false;
                 }
@@ -391,7 +496,8 @@ bool RasterPageTextToL8(const Page& page, const lv_font_t* font, int spacing_per
         int ink_bottom = -1;
         const int line_y = y + layout.TextOffset(row);
         if (!DrawUtf8Line(out, font, text_x, line_y, txt, item.chapter_title, &end_x, false, antialias, &ink_bottom,
-                          spacing, style.letter_gap, cancelled)) {
+                          spacing, style.letter_gap, cancelled, word_boxes,
+                          item.source_chapter, item.source_block, item.source_begin)) {
             out.Reset();
             return false;
         }

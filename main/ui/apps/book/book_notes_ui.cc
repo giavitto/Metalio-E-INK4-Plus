@@ -7,8 +7,10 @@
 #include <vector>
 #include <lvgl.h>
 #include <esp_log.h>
+#include "business/reader/book_annotations.h"
 #include "business/reader/book_notes.h"
 #include "ui/apps/book/book_screen_priv.h"
+#include "ui/apps/book/reader/book_text_select.h"
 #include "ui/common/drawing/adapter/epd_refresh.h"
 #include "ui/common/drawing/font/ui_fonts.h"
 #include "ui/common/drawing/ui_theme.h"
@@ -188,7 +190,7 @@ void OnKeyboardEvent(ScreenKeyboardEvent ev, const char*, void*) {
     }
 }
 
-void OnTextNoteClick(lv_event_t*) {
+void OpenTextComposerWithPrefill(const std::string& prefill) {
     if (!s_ui.overlay || !lv_obj_is_valid(s_ui.overlay) || s_ui.input_box) {
         return;
     }
@@ -210,6 +212,9 @@ void OnTextNoteClick(lv_event_t*) {
     lv_obj_set_size(ta, w - 28, 142);
     lv_textarea_set_placeholder_text(ta, "Type note for this page...");
     lv_textarea_set_max_length(ta, 500);
+    if (!prefill.empty()) {
+        lv_textarea_set_text(ta, prefill.c_str());
+    }
     lv_obj_set_style_text_font(ta, UiFont(), 0);
     lv_obj_set_style_text_color(ta, UiColorForeground(), 0);
     lv_obj_set_style_bg_color(ta, UiColorBackground(), 0);
@@ -223,6 +228,10 @@ void OnTextNoteClick(lv_event_t*) {
         ScreenKeyboardBindInput(s_ui.keyboard, ta, CloseTextComposer);
         ScreenKeyboardShow(s_ui.keyboard);
     }
+}
+
+void OnTextNoteClick(lv_event_t*) {
+    OpenTextComposerWithPrefill({});
 }
 
 struct RowCtx {
@@ -271,14 +280,36 @@ void OnDeleteNote(lv_event_t* e) {
     }
 }
 
+void OnDeleteAnnotation(lv_event_t* e) {
+    auto* ctx = static_cast<RowCtx*>(lv_event_get_user_data(e));
+    if (!ctx) {
+        return;
+    }
+    if (BookAnnotations_Delete(s_ui.book_path, ctx->id)) {
+        BookTextSelect_RefreshMarks();
+        RefreshList();
+    } else {
+        ScreenShowToast("Delete failed");
+    }
+}
+
 void RefreshList() {
     if (!s_ui.list || !lv_obj_is_valid(s_ui.list)) {
         return;
     }
     lv_obj_clean(s_ui.list);
     auto notes = BookNotes_List(s_ui.book_path);
+    auto anns = BookAnnotations_List(s_ui.book_path);
     // Current page notes first, then newest first.
     std::stable_sort(notes.begin(), notes.end(), [](const BookNoteEntry& a, const BookNoteEntry& b) {
+        const bool a_here = (a.chapter == s_ui.chapter && a.page == s_ui.page);
+        const bool b_here = (b.chapter == s_ui.chapter && b.page == s_ui.page);
+        if (a_here != b_here) {
+            return a_here;
+        }
+        return a.ts > b.ts;
+    });
+    std::stable_sort(anns.begin(), anns.end(), [](const BookAnnotationEntry& a, const BookAnnotationEntry& b) {
         const bool a_here = (a.chapter == s_ui.chapter && a.page == s_ui.page);
         const bool b_here = (b.chapter == s_ui.chapter && b.page == s_ui.page);
         if (a_here != b_here) {
@@ -293,9 +324,9 @@ void RefreshList() {
         cap_font = body_font;
     }
 
-    if (notes.empty()) {
+    if (notes.empty() && anns.empty()) {
         lv_obj_t* empty = lv_label_create(s_ui.list);
-        lv_label_set_text(empty, "No notes yet.\nHold side AI key while reading to record a voice note.");
+        lv_label_set_text(empty, "No notes yet.\nLong-press a word to highlight/note, or hold side AI key for voice.");
         lv_obj_set_width(empty, LV_HOR_RES - 80);
         lv_obj_set_style_text_font(empty, body_font, 0);
         lv_obj_set_style_text_color(empty, UiColorForeground(), 0);
@@ -379,6 +410,54 @@ void RefreshList() {
         lv_obj_set_style_text_color(dlbl, UiColorForeground(), 0);
         lv_obj_center(dlbl);
         lv_obj_add_event_cb(dbtn, OnDeleteNote, LV_EVENT_CLICKED, dctx);
+        lv_obj_add_event_cb(dbtn, FreeRowCtx, LV_EVENT_DELETE, dctx);
+    }
+
+    for (const auto& a : anns) {
+        const bool is_here = (a.chapter == s_ui.chapter && a.page == s_ui.page);
+        lv_obj_t* row = lv_obj_create(s_ui.list);
+        lv_obj_remove_style_all(row);
+        lv_obj_set_width(row, row_w);
+        lv_obj_set_height(row, LV_SIZE_CONTENT);
+        lv_obj_set_style_bg_color(row, UiColorBackground(), 0);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(row, UiColorForeground(), 0);
+        lv_obj_set_style_border_side(
+            row, static_cast<lv_border_side_t>(is_here ? (LV_BORDER_SIDE_LEFT | LV_BORDER_SIDE_BOTTOM) : LV_BORDER_SIDE_BOTTOM),
+            0);
+        lv_obj_set_style_border_width(row, is_here ? 5 : 1, 0);
+        lv_obj_set_style_pad_all(row, 14, 0);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(row, 8, 0);
+        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+
+        char meta[64];
+        std::snprintf(meta, sizeof(meta), "%sCh %d · Pg %d  [%s]", is_here ? "★ " : "", a.chapter + 1, a.page + 1,
+                      a.kind == BookAnnotationKind::Strikeout ? "Strikeout" : "Highlight");
+        lv_obj_t* meta_lbl = lv_label_create(row);
+        lv_label_set_text(meta_lbl, meta);
+        lv_obj_set_style_text_font(meta_lbl, cap_font, 0);
+        lv_obj_set_style_text_color(meta_lbl, UiColorForeground(), 0);
+
+        if (!a.quote.empty()) {
+            lv_obj_t* q_lbl = lv_label_create(row);
+            lv_label_set_text(q_lbl, a.quote.c_str());
+            lv_obj_set_width(q_lbl, row_w - 36);
+            lv_label_set_long_mode(q_lbl, LV_LABEL_LONG_WRAP);
+            lv_obj_set_style_text_font(q_lbl, body_font, 0);
+            lv_obj_set_style_text_color(q_lbl, UiColorForeground(), 0);
+        }
+
+        auto* dctx = new RowCtx{a.id, {}};
+        lv_obj_t* dbtn = lv_button_create(row);
+        lv_obj_set_size(dbtn, 96, 44);
+        StyleBtn(dbtn, false, 10);
+        lv_obj_t* dlbl = lv_label_create(dbtn);
+        lv_label_set_text(dlbl, "Del");
+        lv_obj_set_style_text_font(dlbl, cap_font, 0);
+        lv_obj_set_style_text_color(dlbl, UiColorForeground(), 0);
+        lv_obj_center(dlbl);
+        lv_obj_add_event_cb(dbtn, OnDeleteAnnotation, LV_EVENT_CLICKED, dctx);
         lv_obj_add_event_cb(dbtn, FreeRowCtx, LV_EVENT_DELETE, dctx);
     }
 }
@@ -520,6 +599,19 @@ void BookNotesUi_OpenDrawer() {
     RefreshList();
     s_ui.poll_timer = lv_timer_create(OnPollTimer, 400, nullptr);
     EpdRequestContentChange();
+}
+
+void BookNotesUi_OpenDrawerWithQuote(const std::string& quote) {
+    BookNotesUi_OpenDrawer();
+    if (!s_ui.overlay || !lv_obj_is_valid(s_ui.overlay)) {
+        return;
+    }
+    std::string prefill;
+    if (!quote.empty()) {
+        std::string trimmed = quote.size() > 260 ? quote.substr(0, 260) + "…" : quote;
+        prefill = "> " + trimmed + "\n";
+    }
+    OpenTextComposerWithPrefill(prefill);
 }
 
 void BookNotesUi_CloseDrawer() {
