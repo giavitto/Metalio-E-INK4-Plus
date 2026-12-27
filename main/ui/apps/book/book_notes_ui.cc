@@ -7,6 +7,7 @@
 #include <vector>
 #include <lvgl.h>
 #include <esp_log.h>
+#include "boards/common/bluetooth/ble_hid_keyboard.h"
 #include "business/reader/book_annotations.h"
 #include "business/reader/book_notes.h"
 #include "ui/apps/book/book_screen_priv.h"
@@ -15,6 +16,7 @@
 #include "ui/common/drawing/font/ui_fonts.h"
 #include "ui/common/drawing/ui_theme.h"
 #include "ui/common/runtime/haptic_feedback.h"
+#include "ui/common/runtime/lvgl/ui_dispatch.h"
 #include "ui/common/widgets/screen_common.h"
 #include "ui/common/widgets/screen_keyboard.h"
 
@@ -156,6 +158,7 @@ void OnVoiceClick(lv_event_t*) {
 }
 
 void CloseTextComposer() {
+    BleHidKeyboard_SetListener(nullptr, nullptr);
     if (s_ui.keyboard && lv_obj_is_valid(s_ui.keyboard)) {
         lv_obj_delete(s_ui.keyboard);
     }
@@ -188,6 +191,59 @@ void OnKeyboardEvent(ScreenKeyboardEvent ev, const char*, void*) {
     if (ev == ScreenKeyboardEvent::kConfirm) {
         SaveComposedText();
     }
+}
+
+void SaveComposedText();
+
+void OnBleKeyAsync(void* user_data) {
+    const uintptr_t packed = reinterpret_cast<uintptr_t>(user_data);
+    const auto type = static_cast<BleHidKeyType>((packed >> 8) & 0xFF);
+    const char ch = static_cast<char>(packed & 0xFF);
+    if (!s_ui.textarea || !lv_obj_is_valid(s_ui.textarea)) {
+        return;
+    }
+    switch (type) {
+        case BleHidKeyType::Char: {
+            char s[2] = {ch, '\0'};
+            lv_textarea_add_text(s_ui.textarea, s);
+            break;
+        }
+        case BleHidKeyType::Backspace:
+            lv_textarea_delete_char(s_ui.textarea);
+            break;
+        case BleHidKeyType::Enter:
+            lv_textarea_add_char(s_ui.textarea, '\n');
+            break;
+        case BleHidKeyType::Escape:
+            CloseTextComposer();
+            break;
+        case BleHidKeyType::Tab:
+            lv_textarea_add_text(s_ui.textarea, "  ");
+            break;
+        case BleHidKeyType::ArrowLeft:
+            lv_textarea_cursor_left(s_ui.textarea);
+            break;
+        case BleHidKeyType::ArrowRight:
+            lv_textarea_cursor_right(s_ui.textarea);
+            break;
+        case BleHidKeyType::ArrowUp:
+            lv_textarea_cursor_up(s_ui.textarea);
+            break;
+        case BleHidKeyType::ArrowDown:
+            lv_textarea_cursor_down(s_ui.textarea);
+            break;
+        default:
+            break;
+    }
+}
+
+void OnBleKey(const BleHidKeyEvent& ev, void*) {
+    if ((ev.mods & 0x01u) && ev.type == BleHidKeyType::Enter) {
+        ScreenLvAsync([](void*) { SaveComposedText(); }, nullptr);
+        return;
+    }
+    const uintptr_t packed = (static_cast<uintptr_t>(ev.type) << 8) | static_cast<unsigned char>(ev.ch);
+    ScreenLvAsync(OnBleKeyAsync, reinterpret_cast<void*>(packed));
 }
 
 void OpenTextComposerWithPrefill(const std::string& prefill) {
@@ -223,6 +279,7 @@ void OpenTextComposerWithPrefill(const std::string& prefill) {
 
     s_ui.input_box = box;
     s_ui.textarea = ta;
+    BleHidKeyboard_SetListener(OnBleKey, nullptr);
     s_ui.keyboard = ScreenKeyboardCreate(s_ui.overlay, ta, OnKeyboardEvent, nullptr, false);
     if (s_ui.keyboard) {
         ScreenKeyboardBindInput(s_ui.keyboard, ta, CloseTextComposer);
@@ -463,6 +520,7 @@ void RefreshList() {
 }
 
 void OnOverlayDeleted(lv_event_t*) {
+    BleHidKeyboard_SetListener(nullptr, nullptr);
     if (s_ui.poll_timer) {
         lv_timer_delete(s_ui.poll_timer);
         s_ui.poll_timer = nullptr;

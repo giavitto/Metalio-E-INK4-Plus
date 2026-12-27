@@ -35,6 +35,7 @@ enum class BlePageTurnerModel : uint8_t {
     kKeyKeyMiniBLE1, // KeyKey Mini BLE1
     kKeyKeyProBLE3,  // KeyKey Pro BLE3
     kHbtr002XT,      // HBTR002-XT
+    kGenericKeyboard, // Standard BLE HID (HOGP 0x1812) Keyboard
     kCount,          // 机型数量，不用于持久化
 };
 
@@ -59,6 +60,8 @@ constexpr const char* BlePageTurnerModelName(BlePageTurnerModel model) {
             return "KeyKey Mini BLE1";
         case BlePageTurnerModel::kKeyKeyProBLE3:
             return "KeyKey Pro BLE3";
+        case BlePageTurnerModel::kGenericKeyboard:
+            return "BLE Keyboard";
         default:
             return "";
     }

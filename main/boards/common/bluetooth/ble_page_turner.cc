@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <string>
 #include <esp_log.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
@@ -15,6 +16,7 @@
 #include "infra/tasks/task_create.h"
 #include "sysmgmt/tasks/task_executor.h"
 #include "ble_page_turner.h"
+#include "ble_hid_keyboard.h"
 #include "infra/storage/settings.h"
 #include "free2_buttons.h"
 #include "free3r_buttons.h"
@@ -536,6 +538,7 @@ static int Referenced(uint16_t connection, const ble_gatt_error* error, ble_gatt
                 Fail(BLE_HS_EBADDATA);
             } else {
                 s_reports[s_subscribing].buttons =
+                    (s_model == BlePageTurnerModel::kGenericKeyboard) ||
                     ((s_model == BlePageTurnerModel::kFree2 || s_model == BlePageTurnerModel::kFree2R) &&
                      Free2ButtonsIsButtonReport(reference[0], reference[1])) ||
                     (s_model == BlePageTurnerModel::kFree3R &&
@@ -908,13 +911,40 @@ static int GapEvent(ble_gap_event* event, void*) {
             }
             int model = 0;
             for (; model < static_cast<int>(BlePageTurnerModel::kCount); ++model) {
+                if (static_cast<BlePageTurnerModel>(model) == BlePageTurnerModel::kGenericKeyboard) {
+                    continue;
+                }
                 const char* name = BlePageTurnerModelName(static_cast<BlePageTurnerModel>(model));
                 if (fields.name_len == std::strlen(name) && !std::memcmp(fields.name, name, fields.name_len)) {
                     break;
                 }
             }
             if (model == static_cast<int>(BlePageTurnerModel::kCount)) {
-                break;
+                bool is_kbd = (fields.appearance_is_present && fields.appearance == 0x03C1);
+                if (!is_kbd && fields.num_uuids16 > 0) {
+                    for (uint8_t u = 0; u < fields.num_uuids16; ++u) {
+                        if (ble_uuid_u16(&fields.uuids16[u].u) == 0x1812) {
+                            is_kbd = true;
+                            break;
+                        }
+                    }
+                }
+                if (!is_kbd && fields.name && fields.name_len >= 3) {
+                    std::string lower(reinterpret_cast<const char*>(fields.name), fields.name_len);
+                    for (char& ch : lower) {
+                        if (ch >= 'A' && ch <= 'Z') {
+                            ch = static_cast<char>(ch - 'A' + 'a');
+                        }
+                    }
+                    if (lower.find("keyboard") != std::string::npos || lower.find("kbd") != std::string::npos) {
+                        is_kbd = true;
+                    }
+                }
+                if (is_kbd) {
+                    model = static_cast<int>(BlePageTurnerModel::kGenericKeyboard);
+                } else {
+                    break;
+                }
             }
             std::lock_guard<std::mutex> lock(s_mutex);
             int index = 0;
@@ -996,6 +1026,7 @@ static int GapEvent(ble_gap_event* event, void*) {
                      event->disconnect.reason);
             s_connection = BLE_HS_CONN_HANDLE_NONE;
             s_report_count = 0;
+            BleHidKeyboard_Reset();
             SetState(s_after_disconnect);
             if (s_switching) {
                 s_switching = false;
@@ -1053,8 +1084,9 @@ static int GapEvent(ble_gap_event* event, void*) {
                              report.attr_handle, report_id, length, offset, text);
                 }
             }
-            const int max_length = (s_model == BlePageTurnerModel::kKeyKeyMiniBLE1 ||
-                                    s_model == BlePageTurnerModel::kKeyKeyProBLE3) ? 8 : 4;
+            const int max_length = (s_model == BlePageTurnerModel::kGenericKeyboard) ? 16
+                                   : (s_model == BlePageTurnerModel::kKeyKeyMiniBLE1 ||
+                                      s_model == BlePageTurnerModel::kKeyKeyProBLE3) ? 8 : 4;
             if (report.conn_handle != s_connection || !s_input_reports ||
                 BlePageTurnerGetSnapshot().state != BlePageTurnerState::kConnected || length < 1 ||
                 length > max_length) {
@@ -1068,9 +1100,13 @@ static int GapEvent(ble_gap_event* event, void*) {
             if (index == s_report_count) {
                 break;
             }
-            uint8_t bytes[8];
+            uint8_t bytes[16];
             if (os_mbuf_copydata(report.om, 0, length, bytes)) {
                 ESP_LOGW(TAG, "Input read failed: handle=%u len=%d", report.attr_handle, length);
+                break;
+            }
+            if (s_model == BlePageTurnerModel::kGenericKeyboard) {
+                BleHidKeyboard_ProcessReport(bytes, static_cast<size_t>(length));
                 break;
             }
             std::lock_guard<std::mutex> lock(s_mutex);

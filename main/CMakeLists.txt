@@ -22,6 +22,7 @@ set(BOARD_COMMON_SRCS
     "boards/common/audio/bluetooth/bluetooth_audio.cc"
     "boards/common/audio/bluetooth/bt_chip_ota.cc"
     "boards/common/bluetooth/ble_page_turner.cc"
+    "boards/common/bluetooth/ble_hid_keyboard.cc"
     "boards/common/board/board.cc"
     "boards/common/board/dual_network_board.cc"
     "boards/common/board/nt26_board.cc"
