@@ -231,49 +231,22 @@ bool Application::Start() try {
 
     BootStandbyCheckpoint();
 
-    auto& firmware = FirmwareUpdate::GetInstance();
     auto& conversation = ConversationController::GetInstance();
-    firmware.CheckVersion();
+    // Clean local build: skip boot cloud version check, weather fetch, checklist sync, and MCP tools.
     BootStandbyCheckpoint();
-    if (firmware.VersionChecked()) {
-        conversation.RefreshConfiguration();
-        TimeServiceSyncNetwork();
-    }
+    TimeServiceSyncNetwork();
     BootStandbyCheckpoint();
-    InitializeDeviceMcpTools(
-        board,
-        {SystemRequestReboot, [](const std::string& url) { return FirmwareUpdate::GetInstance().RequestManual(url); }},
-        [](const std::string& payload) { ConversationController::GetInstance().SendMcpMessage(payload); });
 
     AudioRuntime::GetInstance().StopIfUnused();
 
     SystemState::GetInstance().PublishDevice(kDeviceStateIdle);
     UiRestoreIdleStatus();
-    // Core readiness must not wait for optional weather/checklist HTTP requests.
     SystemState::GetInstance().MarkReady();
-    ESP_LOGI(TAG, "Boot core ready; activation polling and PTT enabled");
+    ESP_LOGI(TAG, "Boot core ready (local-only build)");
     FirmwareMemoryCheckpoint("boot-complete");
     conversation.OnSystemReady();
     BtChipUpdate::RequestOnBoot();
 
-    ESP_LOGI(TAG, "Boot background warmup begin");
-    BootStandbyCheckpoint();
-    // 天气：每天开机拉一次，写入 NVS；当天后续走缓存
-    WeatherEnsureCached();
-    WeatherView_Refresh();
-    // 开机未连上：勿 EnsureNetworkReady 再空等（会硬占网续扫）
-    // 配网 SoftAP / 4G 未真正上网时 IsNetworkReady=false，一律跳过联网任务
-    if (board.IsNetworkReady() && !board.IsWifiConfigMode()) {
-        if (ApiHasHost()) {
-            ChecklistSyncCache();
-        } else {
-            ESP_LOGI(TAG, "skip boot checklist: cloud endpoints blank");
-        }
-    } else {
-        ESP_LOGW(TAG, "skip boot checklist: network not ready");
-    }
-
-    ESP_LOGI(TAG, "Boot background warmup complete");
     startup.completed = true;
     return true;
 } catch (const std::bad_alloc&) {
@@ -326,42 +299,5 @@ void Application::DispatchClockTick() {
     if (SystemState::GetInstance().Phase() == SystemPhase::Running && !StandbyPresentation::IsActive()) {
         UiTryStartBootReadingSync();
     }
-    auto& conversation = ConversationController::GetInstance();
-    auto& firmware = FirmwareUpdate::GetInstance();
-    auto& polling = ActivationPolling::GetInstance();
-    const bool due = (YunxinBinding::Enabled() ? YunxinBinding::IsDue() : tick % 10 == 0) || polling.HasCheckRequest();
-    if (SystemState::GetInstance().IsReady() && !conversation.IsConfigured() && due && !StandbyPresentation::IsActive() &&
-        !polling.IsPaused() && !firmware.IsBusy() && !activation_work_queued_.exchange(true)) {
-        if (!TaskExecutor::Schedule(
-                [this] {
-                    struct Completion {
-                        std::atomic<bool>& queued;
-                        ~Completion() {
-                            queued.store(false, std::memory_order_release);
-                        }
-                    } completion{activation_work_queued_};
-                    try {
-                        auto& board = Board::GetInstance();
-                        auto& polling = ActivationPolling::GetInstance();
-                        auto& firmware = FirmwareUpdate::GetInstance();
-                        if (StandbyPresentation::IsActive() || polling.IsPaused() || firmware.IsBusy() ||
-                            !board.IsNetworkReady() || board.IsWifiConfigMode()) {
-                            return;
-                        }
-                        polling.TakeCheckRequest();
-                        if (!firmware.VersionChecked() && !firmware.CheckVersion()) {
-                            polling.RequestCheck();
-                            return;
-                        }
-                        if (!firmware.IsBusy() && !StandbyPresentation::IsActive() && !polling.IsPaused()) {
-                            ConversationController::GetInstance().RefreshConfiguration();
-                        }
-                    } catch (const std::bad_alloc&) {
-                        ESP_LOGE(TAG, "operation=cloud_refresh result=no_memory");
-                    }
-                },
-                TaskDomain::Network)) {
-            activation_work_queued_.store(false, std::memory_order_release);
-        }
-    }
+    // Clean local build: cloud activation polling disabled.
 }

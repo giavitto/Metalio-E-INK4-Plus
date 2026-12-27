@@ -55,14 +55,14 @@ void Home_OnAppNameDraw(lv_event_t* e) {
 }
 
 static constexpr UiAppId kBuiltinApps[] = {
-    UiAppId::Checklist, UiAppId::Assistant, UiAppId::Book, UiAppId::Wallpaper, UiAppId::Cloud, UiAppId::Settings,
+    UiAppId::Book, UiAppId::Wallpaper, UiAppId::Cloud, UiAppId::Settings,
     #if !CONFIG_PRODUCT_GLOBAL
     UiAppId::WorkBuddy,
     #endif
 };
 
 static constexpr UiAppId kBuiltinSlashApps[] = {
-    UiAppId::Book, UiAppId::Wallpaper, UiAppId::Assistant, UiAppId::Checklist, UiAppId::Cloud, UiAppId::Settings,
+    UiAppId::Book, UiAppId::Wallpaper, UiAppId::Cloud, UiAppId::Settings,
     #if !CONFIG_PRODUCT_GLOBAL
     UiAppId::WorkBuddy,
     #endif
@@ -141,7 +141,7 @@ static void Home_RefreshInstalledApps(std::vector<AppStoreItem> items) {
     kApps.clear();
     kSlashApps.clear();
     if (UiThemeIsReading()) {
-        for (const auto id : {UiAppId::Wallpaper, UiAppId::Assistant, UiAppId::Cloud, UiAppId::Checklist,
+        for (const auto id : {UiAppId::Wallpaper, UiAppId::Cloud,
                               #if !CONFIG_PRODUCT_GLOBAL
                               UiAppId::WorkBuddy,
                               #endif
@@ -495,11 +495,9 @@ bool Home_OnVkKeyLongPress(const char* key) {
     return VkPageRepeatTryStart(key, HomePageRepeatStep);
 }
 
-// BOOT 长按快捷进百问（仍按住则 hold-through 聆听）；短按进待机改走电源键
 bool Home_OnBootLongPress() {
-    ESP_LOGI(TAG, "boot long -> assistant (hold-through PTT if still pressed)");
-    ConversationPresentation::RequestOpen();
-    return true;
+    // Assistant removed; reserve side AI/BOOT key long-press for future voice notetaker.
+    return false;
 }
 
 void Home_OnHomeDeleted(lv_event_t* e) {

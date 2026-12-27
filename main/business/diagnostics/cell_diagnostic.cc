@@ -276,7 +276,7 @@ static bool IsEcpingSuccess(const std::string& resp) {
 
 static bool RunEcpingTest(Nt26Board* nt26, char* detail, size_t detail_len) {
     char cmd[96];
-    std::snprintf(cmd, sizeof(cmd), "AT+ECPING=\"www.baidu.com\",%d,%d,%d", kPingCount, kPingSize, kPingDelayMs);
+    std::snprintf(cmd, sizeof(cmd), "AT+ECPING=\"1.1.1.1\",%d,%d,%d", kPingCount, kPingSize, kPingDelayMs);
     std::string resp;
 
     auto run_once = [&]() -> bool {

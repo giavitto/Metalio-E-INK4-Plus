@@ -61,8 +61,6 @@ struct UiApplicationEntry {
 static const char* kWorkBuddyName = "workbuddy";
 #endif
 static const UiApplicationEntry kApplications[] = {
-    {UiAppId::Checklist, "A:ic_app_home_task.spng", &LangString_HOME_APP_TASK, ChecklistScreen::Create},
-    {UiAppId::Assistant, "A:ic_app_home_teacher.spng", nullptr, AssistantScreen::Create},
     {UiAppId::Book, "A:ic_app_home_book.spng", &LangString_HOME_APP_BOOK, BookScreen::Create},
     {UiAppId::Wallpaper, "A:ic_app_home_wallpaper.spng", &LangString_HOME_APP_WALLPAPER, WallpaperScreen::Create},
     {UiAppId::Cloud, "A:ic_app_home_cloud.spng", &LangString_HOME_APP_CLOUD, CloudScreen::Create},
@@ -105,7 +103,7 @@ UiAppInfo UiGetAppInfo(UiAppId id) {
     if (entry == nullptr) {
         return {};
     }
-    const char* name = id == UiAppId::Assistant ? AssistantScreen::DisplayName(true) : *entry->name;
+    const char* name = entry->name ? *entry->name : "";
     return {entry->icon_path, name};
 }
 

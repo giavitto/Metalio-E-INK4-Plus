@@ -294,7 +294,13 @@ void HomePixel_Build(lv_obj_t* screen, lv_coord_t status_height) {
     lv_bar_set_range(s.progress, 0, 1000);
     lv_bar_set_value(s.progress, 0, LV_ANIM_OFF);
 
-    s.task_app = kSlashApps[3];
+    s.task_app = {};
+    for (const auto& entry : kSlashApps) {
+        if (entry.builtin_id == UiAppId::Checklist) {
+            s.task_app = entry;
+            break;
+        }
+    }
     auto* tasks = Card(X(64), Y(658), panel_width, Y(184), s.task_app);
     BlackTab(tasks, LangString_TASK_TITLE_TODO, false);
     const char* captions[] = {LangString_HOME_PIXEL_TODAY, LangString_TASK_TAB_DONE, LangString_COMMON_PENDING};

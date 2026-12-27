@@ -573,14 +573,9 @@ static bool Start(AppStoreScreenPage* page, AppStoreOperation operation, const A
         return false;
     }
     const bool remote = operation != AppStoreOperation::Scan && operation != AppStoreOperation::Remove;
-    if (remote && BindingPromptIfNeeded()) {
+    if (remote) {
+        // Local-only build: cloud App Store browsing, downloads, updates, and feedback disabled.
         HideNotice(page);
-        return false;
-    }
-    if (remote && operation != AppStoreOperation::Feedback &&
-        !AppStoreNormalizeServer(page->server)) {
-        ESP_LOGW("AppStore", "operation=start stage=server_config result=invalid");
-        Notice(page, LangString_STORE_SERVER_ERROR);
         return false;
     }
     if (operation == AppStoreOperation::PageFetch &&

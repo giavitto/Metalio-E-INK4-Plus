@@ -80,7 +80,7 @@ bool NtpServer::SetTimezoneLocked(int offset, const std::string& timezone) {
 bool NtpServer::SyncTime(timeval& result) {
     std::lock_guard<std::mutex> lock(sync_mutex_);
     result = {};
-    constexpr const char* servers[] = {"ntp.aliyun.com", "pool.ntp.org", "time.cloudflare.com"};
+    constexpr const char* servers[] = {"pool.ntp.org", "time.cloudflare.com"};
     for (unsigned i = 0; i < sizeof(servers) / sizeof(servers[0]); ++i) {
         esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG(servers[i]);
         time_received.store(false);

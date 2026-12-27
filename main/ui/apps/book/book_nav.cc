@@ -648,13 +648,7 @@ void GoHomeFromBookAsync(void* /*user_data*/) {
 }
 
 void OpenAssistantFromReaderAsync(void* /*user_data*/) {
-    if (ConversationPresentation::IsActive()) {
-        ESP_LOGI(TAG, "assistant from reader: already active");
-        return;
-    }
-    HapticPulseIfEnabled();
-    ESP_LOGI(TAG, "assistant from reader -> ScreenNavigateTo (resume via .pos)");
-    ScreenNavigateTo(AssistantScreen::Create);
+    // Assistant removed; reserve Reader voice trigger for future voice notetaker.
 }
 
 void CancelListCoverFill() {
