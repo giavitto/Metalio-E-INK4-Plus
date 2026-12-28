@@ -16,6 +16,8 @@ enum class UiAppId : uint8_t {
     Files, // 文件管理
     Audio, // Audiobooks + Podcasts (iPod click-wheel UI)
     Slate, // MicroSlate Markdown writer (BLE HID keyboard + SD save)
+    Rss,   // RSS / Atom Feeds reader (Dock #4)
+    Claude, // Claude Code mobile-style client (Dock #3)
 };
 
 struct UiAppInfo {

@@ -298,6 +298,8 @@ file(GLOB WORKBUDDY_SRCS ${APP_SOURCE_GLOB_FLAGS} "${CMAKE_CURRENT_SOURCE_DIR}/b
 file(GLOB APP_STORE_SRCS ${APP_SOURCE_GLOB_FLAGS} "${CMAKE_CURRENT_SOURCE_DIR}/business/app_store/*.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/apps/audio/*.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/apps/slate/*.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/apps/rss/*.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui/apps/claude/*.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/ui/apps/app_store/*.cc")
 
 file(GLOB HOME_SCREEN_SRCS ${APP_SOURCE_GLOB_FLAGS}
@@ -553,6 +555,8 @@ idf_component_register(
         "ui/apps/checklist"
         "ui/apps/audio"
         "ui/apps/slate"
+        "ui/apps/rss"
+        "ui/apps/claude"
         "ui/apps/files"
         ${BOARD_INCLUDE_DIRS}
     REQUIRES

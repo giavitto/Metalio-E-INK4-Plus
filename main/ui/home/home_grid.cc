@@ -34,8 +34,8 @@ struct DockSlot {
 constexpr DockSlot kDockSlots[kHomeGridCols] = {
     {&kTablerBook, "Reader", UiAppId::Book, nullptr},
     {&kTablerHeadphones, "Audio", UiAppId::Audio, nullptr},
-    {&kTablerAssistant, "Assistant", UiAppId::None, "Claude Code Assistant (Phase 3)"},
-    {&kTablerRss, "RSS", UiAppId::None, "RSS Feeds (Phase 3)"},
+    {&kTablerAssistant, "Assistant", UiAppId::Claude, nullptr},
+    {&kTablerRss, "RSS", UiAppId::Rss, nullptr},
 };
 
 const lv_image_dsc_t* TablerForBuiltin(UiAppId id) {

@@ -1,0 +1,6 @@
+{
+  "server": "https://sync.koreader.rocks",
+  "username": "YOUR_USERNAME",
+  "password_md5": "MD5_OF_PASSWORD",
+  "device": "Metalio-E-INK-4-Plus"
+}

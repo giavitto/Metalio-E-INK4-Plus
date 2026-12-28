@@ -1,0 +1,5 @@
+{
+  "api_key": "YOUR_ANTHROPIC_API_KEY",
+  "model": "claude-sonnet-4-5-20250929",
+  "bridge_url": ""
+}

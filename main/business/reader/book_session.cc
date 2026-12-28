@@ -3070,10 +3070,12 @@ bool BookSession::PaginateSourceChapter(int chapter, BookPageStore& built, uint3
                         ++english_end;
                     }
                     const int used = line.empty() && first_line && !block.chapter_title ? LayoutIndentWidth() : line_w;
+                    const auto hyph = ReaderHyphPatternsFor(nullptr, "en");
                     const auto plan = ReaderPlanEnglishBreak(
                         std::string_view(block.text).substr(i, english_end - i), viewport_w_ - used,
                         kMaxLineSourceBytes - line.size(), line.empty(),
-                        [&](uint32_t letter) { return LayoutGlyphWidth(letter); });
+                        [&](uint32_t letter) { return LayoutGlyphWidth(letter); },
+                        hyph.valid() ? &hyph : nullptr);
                     if (plan.move_word) {
                         if (!flush_line(block.chapter_title, true)) {
                             return false;
@@ -3949,9 +3951,11 @@ bool BookSession::FillTxtLivePreview(uint32_t byte_off, bool at_para_start) {
             }
             const int used = !line_started && para_at_start && para_kind == TxtHeadingKind::kNone
                                  ? indent_w : line_w;
+            const auto hyph = ReaderHyphPatternsFor(nullptr, "en");
             const auto plan = ReaderPlanEnglishBreak(
                 english_word, viewport_w_ - used, kMaxLineSourceBytes - line.size(), line.empty(),
-                [&](uint32_t letter) { return LayoutGlyphWidth(letter); });
+                [&](uint32_t letter) { return LayoutGlyphWidth(letter); },
+                hyph.valid() ? &hyph : nullptr);
             if (plan.move_word) {
                 const int fr = flush_line(true);
                 if (fr == 0) {

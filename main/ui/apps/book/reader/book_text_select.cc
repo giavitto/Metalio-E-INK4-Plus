@@ -10,12 +10,16 @@
 #include <esp_log.h>
 #include <lvgl.h>
 #include "business/reader/book_annotations.h"
+#include "business/reader/monoleaf_stardict.h"
+#include "infra/storage/sd_paths.h"
+#include "infra/tasks/task_create.h"
 #include "ui/apps/book/book_notes_ui.h"
 #include "ui/apps/book/book_screen_priv.h"
 #include "ui/common/drawing/adapter/epd_refresh.h"
 #include "ui/common/drawing/font/ui_fonts.h"
 #include "ui/common/drawing/ui_theme.h"
 #include "ui/common/runtime/haptic_feedback.h"
+#include "ui/common/runtime/lvgl/ui_dispatch.h"
 #include "ui/common/widgets/screen_common.h"
 
 namespace {
@@ -463,6 +467,125 @@ void OnMenuStrikeout(lv_event_t* e) {
     SaveSelection(BookAnnotationKind::Strikeout);
 }
 
+void ShowDictCard(const std::string& word, const std::string& body) {
+    auto& st = Book_State();
+    if (!st.reader.read_scr || !lv_obj_is_valid(st.reader.read_scr)) {
+        return;
+    }
+    lv_obj_t* ov = lv_obj_create(st.reader.read_scr);
+    lv_obj_remove_style_all(ov);
+    lv_obj_set_size(ov, LV_HOR_RES, LV_VER_RES);
+    lv_obj_set_pos(ov, 0, 0);
+    lv_obj_set_style_bg_opa(ov, LV_OPA_TRANSP, 0);
+    lv_obj_add_flag(ov, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(ov, [](lv_event_t* ev) {
+        if (lv_event_get_target(ev) == lv_event_get_current_target(ev)) {
+            lv_obj_delete(static_cast<lv_obj_t*>(lv_event_get_current_target(ev)));
+            EpdRequestContentChange();
+        }
+    }, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t* card = lv_obj_create(ov);
+    lv_obj_remove_style_all(card);
+    lv_obj_set_size(card, LV_HOR_RES - 64, 460);
+    lv_obj_center(card);
+    lv_obj_set_style_bg_color(card, UiColorBackground(), 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(card, UiColorForeground(), 0);
+    lv_obj_set_style_border_width(card, 3, 0);
+    lv_obj_set_style_radius(card, 16, 0);
+    lv_obj_set_style_pad_all(card, 24, 0);
+    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(card, 12, 0);
+    lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* hdr = lv_label_create(card);
+    lv_label_set_text(hdr, word.c_str());
+    lv_obj_set_style_text_font(hdr, UiFont(UiFontRole::LargeEmphasis), 0);
+    lv_obj_set_style_text_color(hdr, UiColorForeground(), 0);
+
+    lv_obj_t* sc = lv_obj_create(card);
+    lv_obj_remove_style_all(sc);
+    lv_obj_set_size(sc, LV_HOR_RES - 118, 290);
+    lv_obj_add_flag(sc, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(sc, LV_DIR_VER);
+    lv_obj_t* txt = lv_label_create(sc);
+    lv_label_set_text(txt, body.c_str());
+    lv_obj_set_width(txt, LV_HOR_RES - 126);
+    lv_label_set_long_mode(txt, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(txt, UiFont(), 0);
+    lv_obj_set_style_text_color(txt, UiColorForeground(), 0);
+
+    lv_obj_t* close_b = lv_button_create(card);
+    lv_obj_remove_style_all(close_b);
+    lv_obj_set_size(close_b, 132, 52);
+    lv_obj_set_style_bg_color(close_b, UiColorForeground(), 0);
+    lv_obj_set_style_bg_opa(close_b, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(close_b, 12, 0);
+    HapticAttachClick(close_b);
+    lv_obj_add_event_cb(close_b, [](lv_event_t* ev) {
+        auto* root = static_cast<lv_obj_t*>(lv_event_get_user_data(ev));
+        if (root && lv_obj_is_valid(root)) {
+            lv_obj_delete(root);
+            EpdRequestContentChange();
+        }
+    }, LV_EVENT_CLICKED, ov);
+    lv_obj_t* cl = lv_label_create(close_b);
+    lv_label_set_text(cl, "Close");
+    lv_obj_set_style_text_font(cl, UiFont(UiFontRole::Caption), 0);
+    lv_obj_set_style_text_color(cl, UiColorBackground(), 0);
+    lv_obj_center(cl);
+    EpdRequestContentChange();
+}
+
+void OnMenuDefine(lv_event_t* e) {
+    lv_event_stop_bubbling(e);
+    if (!s_sel.active) {
+        return;
+    }
+    const std::string raw = s_sel.words[SelFirst()].text;
+    BookTextSelect_Dismiss();
+    std::string* arg = new std::string(raw);
+    FirmwareCreateTask(
+        [](void* p) {
+            std::unique_ptr<std::string> q(static_cast<std::string*>(p));
+            StarDictFiles files = StarDict::Find(std::string(SD_APP_ROOT) + "/dictionaries");
+            if (files.base.empty()) {
+                files = StarDict::Find("/sdcard/Dictionaries");
+            }
+            struct Res {
+                std::string word;
+                std::string body;
+                bool ok = false;
+            };
+            auto* r = new Res{};
+            r->word = *q;
+            if (files.base.empty()) {
+                r->body = "No StarDict found.\nCopy uncompressed .ifo/.idx/.dict to:\nmetalio/e-ink/dictionaries/";
+            } else {
+                StarDict dict;
+                dict.Use(std::move(files));
+                DictionaryEntry ent;
+                const auto rc = dict.Lookup(*q, ent);
+                if (rc == DictionaryResult::kFound) {
+                    r->word = ent.word;
+                    r->body = ent.text;
+                    r->ok = true;
+                } else {
+                    r->body = rc == DictionaryResult::kNoEntry ? "No entry found." : "Dictionary read error.";
+                }
+            }
+            ScreenLvAsync(
+                [](void* rp) {
+                    std::unique_ptr<Res> res(static_cast<Res*>(rp));
+                    ShowDictCard(res->word, res->body);
+                },
+                r);
+            vTaskDeleteWithCaps(nullptr);
+        },
+        "dict_lk", 12288, arg, 2, nullptr, tskNO_AFFINITY, MALLOC_CAP_SPIRAM);
+}
+
 void OnMenuAddNote(lv_event_t* e) {
     lv_event_stop_bubbling(e);
     const std::string quote = s_sel.active ? CollectQuote(SelFirst(), SelLast()) : std::string();
@@ -597,11 +720,11 @@ void BuildSelectionOverlay() {
     lv_obj_clear_flag(pill, LV_OBJ_FLAG_SCROLLABLE);
     s_sel.menu_pill = pill;
 
-    const char* labels[4] = {"Highlight", "Strikeout", "Add Note", "Cancel"};
-    lv_event_cb_t cbs[4] = {OnMenuHighlight, OnMenuStrikeout, OnMenuAddNote, OnMenuCancel};
-    const lv_font_t* font = UiFont(UiFontRole::Body);
-    const lv_coord_t seg_w = (pill_w - 4) / 4;
-    for (int i = 0; i < 4; ++i) {
+    const char* labels[5] = {"Highlight", "Strikeout", "Define", "Note", "Cancel"};
+    lv_event_cb_t cbs[5] = {OnMenuHighlight, OnMenuStrikeout, OnMenuDefine, OnMenuAddNote, OnMenuCancel};
+    const lv_font_t* font = UiFont(UiFontRole::Caption);
+    const lv_coord_t seg_w = (pill_w - 4) / 5;
+    for (int i = 0; i < 5; ++i) {
         const bool primary = (i == 0);
         lv_obj_t* btn = lv_button_create(pill);
         lv_obj_remove_style_all(btn);
@@ -609,8 +732,8 @@ void BuildSelectionOverlay() {
         lv_obj_set_style_bg_color(btn, primary ? UiColorForeground() : UiColorBackground(), 0);
         lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
         lv_obj_set_style_border_color(btn, UiColorForeground(), 0);
-        lv_obj_set_style_border_side(btn, static_cast<lv_border_side_t>(i < 3 ? LV_BORDER_SIDE_RIGHT : LV_BORDER_SIDE_NONE), 0);
-        lv_obj_set_style_border_width(btn, i < 3 ? 2 : 0, 0);
+        lv_obj_set_style_border_side(btn, static_cast<lv_border_side_t>(i < 4 ? LV_BORDER_SIDE_RIGHT : LV_BORDER_SIDE_NONE), 0);
+        lv_obj_set_style_border_width(btn, i < 4 ? 2 : 0, 0);
         lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
         HapticAttachClick(btn);
         lv_obj_add_event_cb(btn, cbs[i], LV_EVENT_CLICKED, nullptr);

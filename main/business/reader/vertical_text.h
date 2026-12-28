@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include "hyphenation.h"
 
 static inline bool ReaderEnglishLetter(uint32_t cp) {
     return (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z');
@@ -17,12 +18,44 @@ struct ReaderEnglishBreak {
 
 static constexpr size_t kReaderEnglishSuffixLimit = 2; // 允许连字符拆分的剩余字母数上限
 
-// ponytail: 按剩余字母数量拆词，不引入音节词典；单词超过整行时允许分段。
+// Uses SD-backed Liang hyphenation patterns when available; falls back to the built-in heuristic otherwise.
 template <typename GlyphWidth>
 static ReaderEnglishBreak ReaderPlanEnglishBreak(std::string_view word, int available,
                                                 size_t source_capacity, bool empty_line,
-                                                const GlyphWidth& glyph_width) {
+                                                const GlyphWidth& glyph_width,
+                                                const ReaderHyphPatterns* hyph = nullptr) {
     const int hyphen_width = glyph_width('-');
+    // Fast check: measure whole word first.
+    int total_w = 0;
+    for (size_t i = 0; i < word.size(); ++i) {
+        total_w += glyph_width(static_cast<unsigned char>(word[i]));
+    }
+    if (total_w <= available && word.size() <= source_capacity) {
+        return {word.size(), false, false};
+    }
+    if (hyph && hyph->valid()) {
+        const ReaderHyphPoints pts = ReaderHyphenateWord(*hyph, word);
+        size_t best = 0;
+        for (size_t k = 0; k < pts.count; ++k) {
+            const size_t cut = pts.at[k];
+            if (cut == 0 || cut >= word.size() || cut + 1 > source_capacity) {
+                continue;
+            }
+            int w = hyphen_width;
+            for (size_t j = 0; j < cut; ++j) {
+                w += glyph_width(static_cast<unsigned char>(word[j]));
+            }
+            if (w <= available && cut > best) {
+                best = cut;
+            }
+        }
+        if (best > 0) {
+            return {best, false, true};
+        }
+        if (!empty_line) {
+            return {0, true, false};
+        }
+    }
     size_t prefix = 0, prefix_letters = 0, letters = 0, plain_prefix = 0;
     int width = 0;
     for (size_t i = 0; i < word.size(); ++i) {
