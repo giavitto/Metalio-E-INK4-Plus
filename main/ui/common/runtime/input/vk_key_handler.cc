@@ -298,6 +298,17 @@ void VkKey_Dispatch(const char* key_name) {
     ESP_LOGD(TAG, "%s default done in %d us", key_name, static_cast<int>(esp_timer_get_time() - t0));
 }
 
+bool VkKey_TryDispatch(const char* key_name) {
+    if (key_name == nullptr || OtaUpgradeScreen::IsActive() || StandbyPresentation::IsActive()) {
+        return false;
+    }
+    const char* screen = StackTop();
+    if (auto* e = FindRegistry(screen); e && e->on_key != nullptr) {
+        return e->on_key(key_name);
+    }
+    return false;
+}
+
 bool VkKey_OnLongPress(const char* key_name) {
     if (key_name == nullptr) {
         return false;

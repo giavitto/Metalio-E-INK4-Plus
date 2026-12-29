@@ -254,6 +254,25 @@ void BindingDispatch(BindingKey key, InputAction action) {
         }
     }
     BindingMask mask = KeyBindingsGet(key, long_press);
+    if (!long_press && std::strcmp(VkKey_ActiveScreen(), "AppRuntime") == 0) {
+        const bool ai_held = (s_held & (uint32_t{1} << static_cast<unsigned>(BindingKey::Boot))) != 0;
+        const char* mapped = nullptr;
+        if (key == BindingKey::VolumeUp) {
+            mapped = ai_held ? "vk_ai_vol_up" : "vk_vol_up";
+        } else if (key == BindingKey::VolumeDown) {
+            mapped = ai_held ? "vk_ai_vol_down" : "vk_vol_down";
+        } else if (key == BindingKey::Previous) {
+            mapped = "vk_prev";
+        } else if (key == BindingKey::Next) {
+            mapped = "vk_next";
+        }
+        if (mapped && VkKey_TryDispatch(mapped)) {
+            if (ai_held && (key == BindingKey::VolumeUp || key == BindingKey::VolumeDown)) {
+                s_cancelled |= (uint32_t{1} << static_cast<unsigned>(BindingKey::Boot));
+            }
+            return;
+        }
+    }
     const bool reader_volume_key = VkKey_VolumeKeysTurnPages() &&
         ((key == BindingKey::VolumeUp &&
           mask == BindingBit(long_press ? BindingAction::VolumeMax : BindingAction::VolumeUp)) ||

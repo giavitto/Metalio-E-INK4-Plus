@@ -67,6 +67,9 @@ void VkKey_AttachScreen(lv_obj_t* scr, const char* name, const VkKeyScreenDesc& 
 /** @brief 在 UI 任务分发虚拟键短按，HOME 默认返回上一页面 */
 void VkKey_Dispatch(const char* key_name);
 
+/** @brief 仅向当前屏幕按键处理器试派发，不执行默认返回/翻页；已消费返回 true。 */
+bool VkKey_TryDispatch(const char* key_name);
+
 /** @brief 在 UI 任务分发虚拟键长按，HOME 默认直达系统首页；true=已消费 */
 bool VkKey_OnLongPress(const char* key_name);
 

@@ -388,10 +388,31 @@ static void Tick() {
 
 static bool RuntimeOnKey(const char* key) {
     auto* page = s_active_page;
-    if (!page || page->closing || std::strcmp(key, "vk_prev") != 0) {
+    if (!page || page->closing || !key) {
         return false;
     }
-    return AppRuntimeServicesHandleBack(page->runtime->services);
+    if (std::strcmp(key, "vk_prev") == 0) {
+        if (AppRuntimeServicesHandleKey(page->runtime->services, XZ_APP_KEY_PAGE_PREV)) {
+            return true;
+        }
+        return AppRuntimeServicesHandleBack(page->runtime->services);
+    }
+    if (std::strcmp(key, "vk_next") == 0) {
+        return AppRuntimeServicesHandleKey(page->runtime->services, XZ_APP_KEY_PAGE_NEXT);
+    }
+    if (std::strcmp(key, "vk_vol_up") == 0) {
+        return AppRuntimeServicesHandleKey(page->runtime->services, XZ_APP_KEY_VOL_UP);
+    }
+    if (std::strcmp(key, "vk_vol_down") == 0) {
+        return AppRuntimeServicesHandleKey(page->runtime->services, XZ_APP_KEY_VOL_DOWN);
+    }
+    if (std::strcmp(key, "vk_ai_vol_up") == 0) {
+        return AppRuntimeServicesHandleKey(page->runtime->services, XZ_APP_KEY_AI_VOL_UP);
+    }
+    if (std::strcmp(key, "vk_ai_vol_down") == 0) {
+        return AppRuntimeServicesHandleKey(page->runtime->services, XZ_APP_KEY_AI_VOL_DOWN);
+    }
+    return false;
 }
 
 static void Unload(lv_event_t* event) {

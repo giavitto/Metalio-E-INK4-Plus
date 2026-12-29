@@ -686,6 +686,16 @@ static int SetOnBack(void* host, xz_app_back_t callback, void* context) {
     return XZ_APP_OK;
 }
 
+static int SetOnKey(void* host, xz_app_key_t callback, void* context) {
+    auto* state = Active(host);
+    if (!state || state->closing) {
+        return XZ_APP_ERR_NOT_READY;
+    }
+    state->on_key = callback;
+    state->key_context = context;
+    return XZ_APP_OK;
+}
+
 static int RequestScreenChange(void* host) {
     auto* state = Active(host);
     if (!state || state->closing) {
@@ -1007,6 +1017,7 @@ void AppRuntimeServicesBind(AppRuntimeServicesState& state, xz_app_api_t& api, l
     api.get_acceleration = GetAcceleration;
     api.foreground_ms = ForegroundMs;
     api.set_on_back = SetOnBack;
+    api.set_on_key = SetOnKey;
     api.request_screen_change = RequestScreenChange;
     api.vibrate = Vibrate;
     api.audio_get_caps = AudioGetCaps;
@@ -1165,6 +1176,7 @@ void AppRuntimeServicesClose(AppRuntimeServicesState& state) {
     }
     state.on_exit = nullptr;
     state.on_back = nullptr;
+    state.on_key = nullptr;
     state.open = false;
     ESP_LOGD(TAG, "operation=close result=success");
 }
@@ -1175,4 +1187,12 @@ bool AppRuntimeServicesHandleBack(AppRuntimeServicesState& state) {
         return false;
     }
     return state.on_back(state.back_context) != 0;
+}
+
+bool AppRuntimeServicesHandleKey(AppRuntimeServicesState& state, int key_code) {
+    if (!state.open || state.closing || !state.on_key || AppUiSuspended() ||
+        lv_obj_get_screen(state.root) != lv_screen_active()) {
+        return false;
+    }
+    return state.on_key(state.key_context, key_code) != 0;
 }
