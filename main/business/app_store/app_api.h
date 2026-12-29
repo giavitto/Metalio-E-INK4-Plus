@@ -10,6 +10,7 @@
 typedef void (*xz_app_click_t)(void* context);  // 按钮点击回调
 typedef int (*xz_app_back_t)(void* context);    // 返回非零表示应用已处理返回键
 typedef int (*xz_app_key_t)(void* context, int key);  // 返回非零表示应用已消费硬件按键
+typedef void (*xz_app_tap_t)(void* context, int x, int y);  // 控件内点击相对坐标回调
 
 typedef enum {
     XZ_APP_KEY_VOL_UP = 1,
@@ -468,6 +469,7 @@ typedef struct {
     void* (*input_bar)(void* parent, void* input, int height); // 将已有输入框组合为底部多行输入栏；箭头触发 input 的确认回调
     void* (*keyboard_with_bar)(void* host, void* parent, void* bar, void* content, uint32_t mode); // 打开输入栏配套键盘，收缩 content，收起时恢复
     int (*set_on_key)(void* host, xz_app_key_t callback, void* context); // 可选硬件按键/组合键回调（音量、翻页、AI+音量）
+    int (*widget_set_on_tap)(void* host, void* widget, xz_app_tap_t callback, void* context); // 可选控件点击相对坐标回调
 } xz_app_api_t;
 
 /**

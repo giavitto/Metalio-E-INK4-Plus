@@ -696,6 +696,71 @@ static int SetOnKey(void* host, xz_app_key_t callback, void* context) {
     return XZ_APP_OK;
 }
 
+struct AppTapBinding {
+    AppRuntimeServicesState* state = nullptr;
+    xz_app_tap_t callback = nullptr;
+    void* context = nullptr;
+};
+
+static void OnWidgetTapEvent(lv_event_t* event) {
+    auto* binding = static_cast<AppTapBinding*>(lv_event_get_user_data(event));
+    if (!binding) return;
+    if (lv_event_get_code(event) != LV_EVENT_CLICKED || !binding->callback || !binding->state ||
+        !binding->state->open || binding->state->closing || AppUiSuspended() ||
+        lv_obj_get_screen(binding->state->root) != lv_screen_active()) {
+        return;
+    }
+    auto* obj = static_cast<lv_obj_t*>(lv_event_get_target(event));
+    auto* indev = lv_indev_active();
+    if (!obj || !indev) return;
+    lv_point_t pt{};
+    lv_indev_get_point(indev, &pt);
+    lv_area_t area{};
+    lv_obj_get_coords(obj, &area);
+    binding->callback(binding->context, static_cast<int>(pt.x - area.x1), static_cast<int>(pt.y - area.y1));
+}
+
+static void OnWidgetTapDelete(lv_event_t* event) {
+    delete static_cast<AppTapBinding*>(lv_event_get_user_data(event));
+}
+
+static int WidgetSetOnTap(void* host, void* widget, xz_app_tap_t callback, void* context) {
+    auto* state = Active(host);
+    if (!state || state->closing || !widget || !lv_obj_is_valid(static_cast<lv_obj_t*>(widget))) {
+        return XZ_APP_ERR_NOT_READY;
+    }
+    auto* obj = static_cast<lv_obj_t*>(widget);
+    auto* ancestor = obj;
+    while (ancestor && ancestor != state->root) {
+        ancestor = lv_obj_get_parent(ancestor);
+    }
+    if (!ancestor) {
+        return XZ_APP_ERR_INVALID;
+    }
+    AppTapBinding* old = nullptr;
+    const uint32_t cnt = lv_obj_get_event_count(obj);
+    for (uint32_t i = cnt; i > 0; --i) {
+        lv_event_dsc_t* dsc = lv_obj_get_event_dsc(obj, i - 1);
+        if (!dsc) continue;
+        const auto cb = lv_event_dsc_get_cb(dsc);
+        if (cb == OnWidgetTapEvent || cb == OnWidgetTapDelete) {
+            if (!old) old = static_cast<AppTapBinding*>(lv_event_dsc_get_user_data(dsc));
+            lv_obj_remove_event(obj, i - 1);
+        }
+    }
+    delete old;
+    if (!callback) {
+        lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+        return XZ_APP_OK;
+    }
+    auto* binding = new (std::nothrow) AppTapBinding{state, callback, context};
+    if (!binding) return XZ_APP_ERR_MEMORY;
+    lv_obj_add_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(obj, OnWidgetTapEvent, LV_EVENT_CLICKED, binding);
+    lv_obj_add_event_cb(obj, OnWidgetTapDelete, LV_EVENT_DELETE, binding);
+    return XZ_APP_OK;
+}
+
 static int RequestScreenChange(void* host) {
     auto* state = Active(host);
     if (!state || state->closing) {
@@ -1018,6 +1083,7 @@ void AppRuntimeServicesBind(AppRuntimeServicesState& state, xz_app_api_t& api, l
     api.foreground_ms = ForegroundMs;
     api.set_on_back = SetOnBack;
     api.set_on_key = SetOnKey;
+    api.widget_set_on_tap = WidgetSetOnTap;
     api.request_screen_change = RequestScreenChange;
     api.vibrate = Vibrate;
     api.audio_get_caps = AudioGetCaps;
