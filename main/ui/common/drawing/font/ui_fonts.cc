@@ -227,7 +227,9 @@ static bool PublishFont(const UiFontResourcePtr& resource, uint32_t revision, bo
         }
         ESP_LOGI("UiFont", "operation=%s result=ready source=%s reused=%d", restore ? "restore" : "apply",
                  resource->file[0] ? "sd_ttf" : "builtin", reused ? 1 : 0);
-        ScreenShowToast(LangString_SETTINGS_SYSTEM_FONT_APPLIED_SUCCESSFULLY);
+        if (!restore && changed) {
+            ScreenShowToast(LangString_SETTINGS_SYSTEM_FONT_APPLIED_SUCCESSFULLY);
+        }
     }
     return applied;
 }
