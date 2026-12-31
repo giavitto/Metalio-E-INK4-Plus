@@ -52,6 +52,8 @@ const lv_image_dsc_t* TablerForBuiltin(UiAppId id) {
             return &kTablerApps;
         case UiAppId::Slate:
             return &kTablerNote;
+        case UiAppId::Wallpaper:
+            return &kTablerPhoto;
         default:
             return nullptr;
     }
@@ -71,6 +73,8 @@ const char* DisplayLabel(const AppEntry& entry) {
             return "Settings";
         case UiAppId::Slate:
             return "MicroSlate";
+        case UiAppId::Wallpaper:
+            return "Wallpaper";
         default:
             return Home_AppLabel(entry);
     }

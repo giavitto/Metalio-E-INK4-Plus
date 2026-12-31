@@ -34,6 +34,7 @@ HOME_ICONS: dict[str, str] = {
     "kTablerSettings": "settings",
     "kTablerApps": "apps",
     "kTablerNote": "note",
+    "kTablerPhoto": "photo",
 }
 
 # Full set cached locally so ELF apps can reuse the exact same icon style.

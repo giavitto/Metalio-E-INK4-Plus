@@ -11,3 +11,4 @@ extern const lv_image_dsc_t kTablerTransfer;
 extern const lv_image_dsc_t kTablerSettings;
 extern const lv_image_dsc_t kTablerApps;
 extern const lv_image_dsc_t kTablerNote;
+extern const lv_image_dsc_t kTablerPhoto;
